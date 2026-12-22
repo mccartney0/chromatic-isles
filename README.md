@@ -26,8 +26,13 @@ Sandbox multiplayer de pintura e construção 3D no Roblox. Desenvolvido para a 
 
 A campanha percorre oito regiões: Ateliê, Bosque Prisma, Costa Coral, Jardim Celeste, Observatório, Arquipélago Esmeralda, Montanhas Rubi e Cidadela Cromática. As três últimas ampliam a exploração com cadeias de ilhas, terraços e desafios que combinam ferramentas. As marcas concluídas são compartilhadas no servidor. Cada jogador contribui com pelo menos uma marca e recolhe suas próprias estrelas para receber a recompensa e desbloquear a próxima fase. Jogadores avançados podem retornar às fases anteriores para ajudar amigos.
 
-O pigmento é consumido ao criar e se recupera gradualmente. Cada nível concede automaticamente +3 de capacidade, +0,15 de regeneração por segundo e +1 segundo de duração (até o nível 25). Os ganhos maiores vêm dos equipamentos permanentes comprados com moedas. As estruturas começam em 55 segundos e tornam-se mais duráveis; tinta começa em 24 segundos. O aviso visual aparece nos oito segundos finais. O menu Fases permite viajar aos checkpoints desbloqueados; a queda de uma ilha devolve o jogador ao checkpoint.
+O pigmento é consumido ao criar e se recupera gradualmente. Cada nível concede automaticamente +3 de capacidade, +0,15 de regeneração por segundo e +1 segundo de duração (até o nível 25). Os ganhos maiores vêm dos equipamentos permanentes comprados com moedas. As estruturas começam em 65 segundos e tornam-se mais duráveis. A tinta começa em 36 segundos. O aviso visual aparece nos oito segundos finais. O menu Fases permite viajar aos checkpoints desbloqueados; a queda de uma ilha devolve o jogador ao checkpoint.
 
+## Coleção de tintas
+
+A revisão 41 acrescenta uma coleção de 25 tintas: quatro iniciais, 16 adquiridas com moedas e cinco premium. O menu Tintas oferece filtros por coleção, loja e premium, mostra raridade, requisitos, preço e bônus de duração. As tintas adquiridas com moedas podem ser revendidas à loja por 45% do preço original. A cor equipada é persistida, aparece na ponta do pincel e concede um bônus de 2 a 16 segundos conforme a tinta. O bônus se soma aos equipamentos e à progressão.
+
+Paleta Mineral (49 Robux) inclui Rubelita, Malaquita e Opala, com +4 segundos por tinta equipada. Pacote Aurora (199 Robux) inclui Aurora e Ouro, com +6 segundos por tinta equipada. Os passes existentes permanecem à venda com os preços anteriores.
 ## Renascimento e mundos
 
 O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galeria, pincéis e equipamentos adquiridos. Cada renascimento dá +10 de pigmento máximo, +0,25 de regeneração por segundo, +2 segundos de duração e +10% de ganho de XP, até dez renascimentos. Os cinco primeiros desbloqueiam respectivamente Mar de Vidro (fases 9 e 10), Forja de Âmbar (11 e 12), Nebulosa de Tinta (13 e 14), Cordilheira dos Ventos (15 e 16) e Coroa Celestial (17 e 18), após concluir as fases anteriores e alcançar o nível requerido.
@@ -85,6 +90,9 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Revisão 41 publicada privadamente e confirmada no Creator Hub. Testes individuais validaram compra, revenda, saldo, bloqueios por nível e renascimento, colorização do pincel, duração real da pintura e compras repetidas sem cobrança duplicada. No simulador iPhone 17 Pro em paisagem, os filtros e a compra por toque foram verificados. O catálogo ativo contém cinco passes e quatro produtos. Nenhuma compra real de Robux foi realizada.
+
 
 - Revisão 32 publicada privadamente e confirmada no Creator Hub. Corrigida a projeção do cursor, pintura automática entre ilhas, encaixe de alturas e corte do desenho por pigmento. Teste real com mouse e caminhada atravessou consecutivamente Ateliê, Jardim Celeste e Observatório (17 studs de diferença na segunda travessia). Testes de 2 e 4 clientes validaram o saldo individual, ponte de uma peça e extensão sobre a construção de outro jogador. HUD/guia conferidos no iPhone 17 Pro em paisagem.
 - Otimização: objetos do cenário com sombra passaram de 1.387 para 213; 15 sinalizadores 3D foram adicionados com colisão, consulta e sombra desativadas. Traços retos agora consolidam segmentos, prévias reutilizam peças, obstáculos distantes deixam de ser animados e a HUD atualiza pigmento independentemente do restante. A amostra de 120 quadros no Studio (1736×764) permaneceu em cerca de 16,66 ms por quadro, com p95 de 17,83 ms antes e 17,56 ms depois. O teste em hardware móvel físico continua pendente.

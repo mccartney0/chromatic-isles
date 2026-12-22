@@ -23,7 +23,7 @@ for _,viewport in ui:GetDescendants() do
     end
 end
 local stats=ui.Stats; local tools=ui.Tools; local panel=ui.Panel; local content=panel.Content
-local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},inventory={},loot={},trials={},pickupTimes={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}}}
+local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},selectedColor=1,brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},inventory={},loot={},trials={},pickupTimes={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}}}
 local mode,color,size=1,1,1
 local drawEnabled=true
 local erase=false
@@ -142,7 +142,6 @@ local function choose(i)
     stopStroke(); mode=i; erase=false; drawEnabled=true; refresh()
 end
 for i=1,#C.Modes do local b=tools.Modes:FindFirstChild("Mode"..i); modeButtons[i]=b; b.Activated:Connect(function() choose(i) end) end
-tools.Controls.Color.Activated:Connect(function() for _=1,#C.Colors do color=color%#C.Colors+1; if available(color) then break end end; refresh() end)
 tools.Controls:FindFirstChild("Size").Activated:Connect(function() size=size%#C.Sizes+1; refresh() end)
 tools.Controls.Draw.Activated:Connect(function() stopStroke(); drawEnabled=not drawEnabled; refresh() end)
 local function toggleSpatial()
@@ -155,6 +154,7 @@ local current=nil
 local compact=false
 local menuOpen=false
 local rebirthConfirm=0
+local paintFilter="Todas"
 local function clearRows() for _,v in content:GetChildren() do if v:IsA("GuiObject") then v:Destroy() end end end
 local function row(text,detail,callback,colorValue,buttonText)
     local f=Instance.new("Frame"); f.Name="Item"; f.Size=UDim2.new(1,-8,0,0); f.AutomaticSize=Enum.AutomaticSize.Y
@@ -166,8 +166,13 @@ local function row(text,detail,callback,colorValue,buttonText)
     if callback then local b=button(f,"Action",buttonText or "Selecionar",callback);b.LayoutOrder=3;b.Size=UDim2.new(1,0,0,34);b.BackgroundColor3=bg;b.Selectable=true;return b end
 end
 local priceCache={}
+local rarityColors={
+    ["Básica"]=Color3.fromRGB(192,200,224),["Incomum"]=Color3.fromRGB(129,235,198),
+    ["Rara"]=Color3.fromRGB(111,193,255),["Épica"]=Color3.fromRGB(199,155,255),
+    ["Lendária"]=Color3.fromRGB(255,204,96),["Premium"]=Color3.fromRGB(255,159,224),
+}
 local function updatePrice(b,id,infoType)
-    if id<=0 then return end
+    if not b or id<=0 then return end
     local key=tostring(infoType)..":"..id
     local cached=priceCache[key]
     if cached and os.clock()-cached.time<60 then
@@ -182,6 +187,48 @@ local function updatePrice(b,id,infoType)
         end
     end)
 end
+local function paintCard(index)
+    local tint=C.Colors[index]
+    local owned=available(index)
+    local equipped=color==index and owned
+    local pass=tint.pass and C.PassByKey(tint.pass)
+    local level=player:GetAttribute("Level") or 1
+    local rebirths=player:GetAttribute("Rebirths") or 0
+    local unlocked=C.CanUnlockColor(index,level,rebirths)
+    local refund=C.ColorRefund(index)
+    local f=Instance.new("Frame");f.Name="Tint_"..index;f.LayoutOrder=index+10;f.Size=UDim2.new(1,-8,0,117);f.BackgroundColor3=card;f.BorderSizePixel=0;round(f,10);f.Parent=content
+    local swatch=Instance.new("Frame");swatch.Name="PigmentSwatch";swatch.Size=UDim2.fromOffset(44,48);swatch.Position=UDim2.fromOffset(10,10);swatch.BackgroundColor3=tint.color;swatch.BorderSizePixel=0;round(swatch,8);swatch.Parent=f
+    local outline=Instance.new("UIStroke",swatch);outline.Color=equipped and lime or white;outline.Transparency=equipped and 0 or .7
+    local function textLine(name,text,y, fontSize,textColor)
+        local l=Instance.new("TextLabel");l.Name=name;l.Size=UDim2.new(1,-72,0,20);l.Position=UDim2.fromOffset(62,y);l.Font=Enum.Font.GothamBold;l.TextSize=fontSize;l.TextXAlignment=Enum.TextXAlignment.Left;l.TextTruncate=Enum.TextTruncate.AtEnd;l.TextColor3=textColor;l.BackgroundTransparency=1;l.Text=text;l.Parent=f
+    end
+    textLine("Title",tint.name,7,15,white)
+    textLine("Rarity",tint.rarity.." • +"..C.ColorDuration(index).."s de duração",25,12,rarityColors[tint.rarity] or muted)
+    local status=owned and (equipped and "Equipada" or "Na coleção") or pass and pass.name or string.format("%d moedas • Nv. %d • R%d",tint.price,tint.level or 1,tint.rebirth or 0)
+    textLine("Status",status,45,12,muted)
+    local actionLabel=owned and (equipped and "Equipada" or "Equipar") or pass and (pass.price.." Robux") or unlocked and ("Comprar • "..tint.price) or "Bloqueada"
+    local function action()
+        if owned then
+            color=index;send("selectColor",index);refresh();panel.Visible=false;current=nil
+        elseif pass then
+            MarketplaceService:PromptGamePassPurchase(player,pass.id)
+        elseif unlocked then send("buyColor",index)
+        else toast("Requer Nv. "..(tint.level or 1).." • R"..(tint.rebirth or 0)) end
+    end
+    local resale=owned and refund>0
+    local chooseButton=button(f,"EquipOrBuy",actionLabel,action);chooseButton.Position=UDim2.fromOffset(10,69);chooseButton.Size=resale and UDim2.new(.56,-14,0,39) or UDim2.new(1,-20,0,39)
+    chooseButton.TextSize=12;chooseButton.BackgroundColor3=equipped and Color3.fromRGB(59,97,91) or bg;chooseButton.Selectable=true
+    if pass and not owned then updatePrice(chooseButton,pass.id,Enum.InfoType.GamePass) end
+    if resale then
+        local sellButton
+        local confirmUntil=0
+        sellButton=button(f,"Sell","Vender • "..refund,function()
+            if confirmUntil>os.clock() then confirmUntil=0;send("sellColor",index)
+            else confirmUntil=os.clock()+7;sellButton.Text="Confirmar venda";toast("Projetos desta tinta exigem que você a possua para recriar.") end
+        end)
+        sellButton.Position=UDim2.new(.56,1,0,69);sellButton.Size=UDim2.new(.44,-11,0,39);sellButton.TextSize=12;sellButton.BackgroundColor3=Color3.fromRGB(78,52,70);sellButton.Selectable=true
+    end
+end
 local function open(name)
     local previousScroll=current==name and content.CanvasPosition or Vector2.zero
     stopStroke();current=name;panel.Visible=true;panel.Title.Text=name;clearRows()
@@ -189,13 +236,26 @@ local function open(name)
         if tab:IsA("TextButton") then tab.BackgroundColor3=tab.Text==name and Color3.fromRGB(76,75,112) or card end
     end
     if compact then menuOpen=false; ui.Navigation.Visible=false end
+    panel.Size=compact and UDim2.new(.78,0,name=="Tintas" and .88 or .76,0) or UDim2.new(.9,0,.79,0)
     if UserInputService.PreferredInput==Enum.PreferredInput.Gamepad then GuiService.SelectedObject=panel.Close end
     if name=="Ateliê" then
-        row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 55))
+        row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 65))
         if player:GetAttribute("PassBag") then row("Mochila Artista","Visual cosmético permanente",function() send("toggleBag") end,lime,profile.artistBag and "Retirar mochila" or "Equipar mochila") end
         row("Nível aumenta o poder","A cada nível: +3 pigmentos, +0,15/s e +1s de duração, até o nível 25.")
         for i,b in C.Brushes do row(b.name,string.format("Nv. %d • %d pigmentos • +%ds duração • %d moedas",b.level,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0,ownedPasses()).capacity,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0,ownedPasses()).durationBonus,b.price),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
-        for i,v in C.Colors do row(v.name,v.pass and C.PassByKey(v.pass).name or (v.price.." moedas"),function() if available(i) then color=i; refresh(); panel.Visible=false; current=nil elseif not v.pass then send("buyColor",i) else toast("Disponível na loja Premium") end end,v.color,available(i) and "Usar tinta" or "Desbloquear") end
+        row("Coleção de tintas", "Compre, equipe e revenda pigmentos. Cores especiais aumentam a duração.",function() open("Tintas") end,C.Colors[color].color,"Abrir paleta")
+    elseif name=="Tintas" then
+        local count=0;for i in C.Colors do if available(i) then count+=1 end end
+        row("Paleta cromática • "..count.."/"..#C.Colors,string.format("%s equipada • tinta %ds • estruturas %ds",C.Colors[color].name,player:GetAttribute("PaintDuration") or 36,player:GetAttribute("BuildDuration") or 65),nil,lime)
+        local filters=Instance.new("Frame");filters.Name="Filters";filters.LayoutOrder=1;filters.Size=UDim2.new(1,-8,0,34);filters.BackgroundTransparency=1;filters.Parent=content
+        for i,name in {"Todas","Coleção","Loja","Premium"} do
+            local b=button(filters,"Filter_"..i,name,function() paintFilter=name;open("Tintas");content.CanvasPosition=Vector2.zero end)
+            b.TextSize=12;b.Position=UDim2.new((i-1)*.25,0,0,0);b.Size=UDim2.new(.25,-4,1,0);b.BackgroundColor3=paintFilter==name and Color3.fromRGB(68,106,109) or card
+        end
+        for i,tint in C.Colors do
+            local owned=available(i)
+            if paintFilter=="Todas" or (paintFilter=="Coleção" and owned) or (paintFilter=="Loja" and not owned and not tint.pass) or (paintFilter=="Premium" and tint.pass) then paintCard(i) end
+        end
     elseif name=="Melhorias" then
         row("Equipamentos permanentes","Combine reservatório, resina e misturador com o seu pincel.",nil,lime)
         for _,category in {"Reservoir","Resin","Mixer"} do
@@ -279,7 +339,7 @@ local function open(name)
                 end
             end
         end
-        row("Estruturas temporárias",string.format("Estruturas %ds • tinta %ds • aviso nos últimos 8s.",player:GetAttribute("BuildDuration") or 55,player:GetAttribute("PaintDuration") or 24))
+        row("Estruturas temporárias",string.format("Estruturas %ds • tinta %ds • aviso nos últimos 8s.",player:GetAttribute("BuildDuration") or 65,player:GetAttribute("PaintDuration") or 36))
         for i,m in C.Missions do local progress=m.metric=="stars" and countStars() or profile[m.metric] or 0; row(m.name,string.format("Missão bônus %d/%d • +%d moedas",math.min(progress,m.target),m.target,m.reward),nil,i<profile.mission and lime or white) end
     elseif name=="Guia" then
         row("Como construir","Selecione uma ferramenta e arraste a partir de uma superfície. Você pode continuar a partir da última construção.",nil,lime)
@@ -295,6 +355,7 @@ local function open(name)
         for i,m in C.Missions do local progress=m.metric=="stars" and countStars() or profile[m.metric] or 0; row(m.name,string.format("%s  %d/%d  •  +%d moedas",i<profile.mission and "Concluída" or "Desafio",math.min(progress,m.target),m.target,m.reward),nil,i<profile.mission and lime or white) end
         for i,m in C.Modes do row(m.name,"Desbloqueio com "..m.stars.." estrelas • "..m.description,nil,unlocked(i) and lime or muted) end
     elseif name=="Loja" then
+        row("Tintas especiais", "Adquira pigmentos com moedas ou desbloqueie as paletas Premium.",function() open("Tintas") end,C.Colors[color].color,"Abrir coleção de tintas")
         for _,p in C.Products do
             local b=row(p.name,p.description or "Pacote fixo de moedas",function() if p.id>0 then MarketplaceService:PromptProductPurchase(player,p.id) else toast("Disponível após configuração da loja Roblox") end end,lime,p.price.." Robux")
             updatePrice(b,p.id,Enum.InfoType.Product)
@@ -309,6 +370,7 @@ local function open(name)
     end
     task.defer(function() if current==name and panel.Visible then content.CanvasPosition=previousScroll end end)
 end
+tools.Controls.Color.Activated:Connect(function() paintFilter="Todas";open("Tintas") end)
 panel.Close.Activated:Connect(function() current=nil; panel.Visible=false; if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(panel) then GuiService.SelectedObject=nil end end)
 panel:GetPropertyChangedSignal("Visible"):Connect(function()
     tools.Visible=not panel.Visible
@@ -424,7 +486,7 @@ local function drawPreview()
             end
             part.Size=Vector3.new(width,math.max(.12,height),(b-a).Magnitude+width*.65)
             part.CFrame=C.StrokeFrame(a,b)
-            part.Color=C.Colors[color].color;part.Transparency=.45
+            part.Color=C.Colors[color].color;part.Material=C.Colors[color].material or Enum.Material.SmoothPlastic;part.Transparency=.45
         end
     end
     for i=used+1,#previewParts do previewParts[i].Transparency=1 end
@@ -578,7 +640,7 @@ local function hideStars()
     end
 end
 event.OnClientEvent:Connect(function(kind,a,b)
-    if kind=="Profile" then profile=a; refresh(); hideStars(); updatePickupVisuals(); if current then open(current) end
+    if kind=="Profile" then profile=a;color=C.Colors[a.selectedColor] and available(a.selectedColor) and a.selectedColor or 1; refresh(); hideStars(); updatePickupVisuals(); if current then open(current) end
     elseif kind=="Toast" then toast(a)
     elseif kind=="Created" then toast(C.Modes[b].name.." criada!")
     elseif kind=="Pickup" then
@@ -639,7 +701,7 @@ local function layout()
     ui.Hint.Position=UDim2.new(.5,0,1,-(bottom+math.floor(122*scale)+6))
     ui.Toast.Size=UDim2.fromOffset(math.min(480,math.floor(v.X*.78)),44)
     ui.Toast.Position=UDim2.new(.5,0,1,-(bottom+math.floor(153*scale)+13))
-    panel.Size=compact and UDim2.new(.78,0,.76,0) or UDim2.new(.9,0,.79,0)
+    panel.Size=compact and UDim2.new(.78,0,current=="Tintas" and .88 or .76,0) or UDim2.new(.9,0,.79,0)
     panel.Position=UDim2.fromScale(.5,compact and .46 or .49)
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout); layout()

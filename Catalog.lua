@@ -8,20 +8,44 @@ C.Modes = {
     {name="Impulso", description="Crie plataformas que lançam jogadores para cima", stars=8, cost=4},
 }
 C.Colors = {
-    {name="Coral", color=Color3.fromRGB(250,99,117), price=0},
-    {name="Lima", color=Color3.fromRGB(173,232,91), price=0},
-    {name="Céu", color=Color3.fromRGB(72,191,240), price=0},
-    {name="Sol", color=Color3.fromRGB(255,202,82), price=0},
-    {name="Violeta", color=Color3.fromRGB(161,119,243), price=140},
-    {name="Menta", color=Color3.fromRGB(66,221,180), price=180},
-    {name="Rosa", color=Color3.fromRGB(245,132,218), price=240},
-    {name="Marfim", color=Color3.fromRGB(255,246,208), price=340},
-    {name="Aurora", color=Color3.fromRGB(104,240,248), pass="PassAurora", material=Enum.Material.Neon},
-    {name="Ouro", color=Color3.fromRGB(255,189,58), pass="PassAurora", material=Enum.Material.Neon},
-    {name="Rubelita", color=Color3.fromRGB(225,66,112), pass="PassMineral", material=Enum.Material.Glass},
-    {name="Malaquita", color=Color3.fromRGB(38,194,146), pass="PassMineral", material=Enum.Material.SmoothPlastic},
-    {name="Opala", color=Color3.fromRGB(183,191,246), pass="PassMineral", material=Enum.Material.Marble},
+    {name="Coral", color=Color3.fromRGB(250,99,117), price=0, rarity="Básica"},
+    {name="Lima", color=Color3.fromRGB(173,232,91), price=0, rarity="Básica"},
+    {name="Céu", color=Color3.fromRGB(72,191,240), price=0, rarity="Básica"},
+    {name="Sol", color=Color3.fromRGB(255,202,82), price=0, rarity="Básica"},
+    {name="Violeta", color=Color3.fromRGB(161,119,243), price=140, rarity="Incomum", duration=2},
+    {name="Menta", color=Color3.fromRGB(66,221,180), price=180, rarity="Incomum", duration=2},
+    {name="Rosa", color=Color3.fromRGB(245,132,218), price=240, rarity="Incomum", duration=3},
+    {name="Marfim", color=Color3.fromRGB(255,246,208), price=340, rarity="Incomum", duration=3},
+    {name="Aurora", color=Color3.fromRGB(104,240,248), pass="PassAurora", rarity="Premium", material=Enum.Material.Neon,duration=6},
+    {name="Ouro", color=Color3.fromRGB(255,189,58), pass="PassAurora", rarity="Premium", material=Enum.Material.Neon,duration=6},
+    {name="Rubelita", color=Color3.fromRGB(225,66,112), pass="PassMineral", rarity="Premium", material=Enum.Material.Glass,duration=4},
+    {name="Malaquita", color=Color3.fromRGB(38,194,146), pass="PassMineral", rarity="Premium", material=Enum.Material.SmoothPlastic,duration=4},
+    {name="Opala", color=Color3.fromRGB(183,191,246), pass="PassMineral", rarity="Premium", material=Enum.Material.Marble,duration=4},
+    {name="Pêssego", color=Color3.fromRGB(255,156,100), price=450, level=2, rarity="Incomum",duration=4},
+    {name="Cobalto", color=Color3.fromRGB(55,96,222), price=650, level=3, rarity="Rara",duration=5},
+    {name="Cereja", color=Color3.fromRGB(192,40,77), price=900, level=4, rarity="Rara",duration=6},
+    {name="Jade", color=Color3.fromRGB(42,159,115), price=1300, level=5, rarity="Rara",duration=7},
+    {name="Pérola", color=Color3.fromRGB(236,231,250), price=1800, level=6, rarity="Rara",material=Enum.Material.Marble,duration=8},
+    {name="Prata Lunar", color=Color3.fromRGB(151,175,213), price=2500, level=7, rarity="Épica",material=Enum.Material.Metal,duration=9},
+    {name="Turmalina", color=Color3.fromRGB(137,61,178), price=3300, level=8, rarity="Épica",material=Enum.Material.SmoothPlastic,duration=10},
+    {name="Vidro Abissal", color=Color3.fromRGB(33,133,171), price=4600, level=4, rebirth=1, rarity="Épica",material=Enum.Material.Glass,duration=11},
+    {name="Âmbar Vulcânico", color=Color3.fromRGB(239,112,44), price=5600, level=4, rebirth=2, rarity="Lendária",material=Enum.Material.SmoothPlastic,duration=12},
+    {name="Nebulosa", color=Color3.fromRGB(185,105,228), price=7000, level=5, rebirth=3, rarity="Lendária",material=Enum.Material.Glass,duration=14},
+    {name="Zéfiro", color=Color3.fromRGB(146,224,252), price=9000, level=5, rebirth=4, rarity="Lendária",material=Enum.Material.Marble,duration=15},
+    {name="Coroa Solar", color=Color3.fromRGB(255,222,141), price=12500, level=6, rebirth=5, rarity="Lendária",material=Enum.Material.Metal,duration=16},
 }
+function C.ColorDuration(index)
+    local tint=C.Colors[index]
+    return tint and tint.duration or 0
+end
+function C.CanUnlockColor(index,level,rebirths)
+    local tint=C.Colors[index]
+    return tint and not tint.pass and level>=(tint.level or 1) and rebirths>=(tint.rebirth or 0)
+end
+function C.ColorRefund(index)
+    local tint=C.Colors[index]
+    return tint and not tint.pass and math.floor((tint.price or 0)*.45) or 0
+end
 C.Brushes = {
     {name="Pincel de viagem", price=0, level=1, capacity=100, regen=8},
     {name="Pincel Fluido", price=350, level=2, capacity=130, regen=8.7},
@@ -91,10 +115,10 @@ function C.Stats(xp,brushIndex,equipped,rebirths,passes)
         durationBonus=bonus*C.Progression.durationPerLevel+(brushIndex-1)*4+resin.duration+rebirth*C.Rebirth.duration+8*cartridge,
     }
 end
-function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths,passes)
+function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths,passes,colorIndex)
     local stage=C.Stages[stageIndex]
-    local base=mode==1 and 24 or stage.duration
-    return base+C.Stats(xp,brushIndex,equipped,rebirths,passes).durationBonus
+    local base=mode==1 and 36 or stage.duration+10
+    return base+C.Stats(xp,brushIndex,equipped,rebirths,passes).durationBonus+C.ColorDuration(colorIndex)
 end
 C.Sizes = {1.3,2.3,3.5}
 C.StrokeLimits = {points=64,reach=120,length=150,maxStep=14,bridgeSlope=.65}
@@ -342,8 +366,8 @@ function C.TrialDuration(stage)
 end
 function C.TrialReward(stage) return 100+stage*45 end
 C.Passes = {
-    {key="PassAurora",id=2130823175,name="Pacote Aurora",price=199,description="Tintas Aurora e Ouro e acabamento luminoso permanente"},
-    {key="PassMineral",id=2129699207,name="Paleta Mineral",price=49,description="Três tintas exclusivas: Rubelita, Malaquita e Opala."},
+    {key="PassAurora",id=2130823175,name="Pacote Aurora",price=199,description="Tintas Aurora e Ouro, acabamento luminoso e +6s de duração ao usar essas tintas."},
+    {key="PassMineral",id=2129699207,name="Paleta Mineral",price=49,description="Rubelita, Malaquita e Opala com +4s de duração ao usar essas tintas."},
     {key="PassBag",id=2132232996,name="Mochila Artista",price=79,description="Mochila cosmética permanente, com detalhes dourados e frascos de tinta."},
     {key="PassGallery",id=2132371002,name="Galeria Expandida",price=99,description="Amplia a galeria de 12 para 36 projetos permanentes."},
     {key="PassCartridge",id=2130643276,name="Cartucho Duplo",price=129,description="+20 pigmentos máximos e +8 segundos de duração de estruturas e pintura."},

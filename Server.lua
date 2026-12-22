@@ -27,6 +27,19 @@ local function setting(key,fallback,low,high)
 end
 local function countStars(p) local n=0; for _,v in p.stars do if v then n+=1 end end; return n end
 local function message(player,t) event:FireClient(player,"Toast",t) end
+local function validIndex(i,max) return type(i)=="number" and i%1==0 and i>=1 and i<=max end
+local function allowedColor(p,s,i)
+    if not validIndex(i,#Catalog.Colors) then return false end
+    local tint=Catalog.Colors[i]
+    if tint.pass then return s.passes[tint.pass]==true end
+    return p.palette[tostring(i)]==true
+end
+local function selectedColor(p,s)
+    return allowedColor(p,s,p.selectedColor) and p.selectedColor or 1
+end
+local function creationDuration(p,s,mode,colorIndex)
+    return Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped,p.rebirths,s.passes,colorIndex)*setting("creationDurationMultiplier",1,.5,2)
+end
 local function sync(player)
     local p,s=Profiles.Data[player],runtime[player]; if not p or not s then return end
     local stars=countStars(p)
@@ -34,10 +47,11 @@ local function sync(player)
     local previousCapacity=player:GetAttribute("InkMax") or stats.capacity
     if stats.capacity>previousCapacity and Catalog.Level(p.xp)>(player:GetAttribute("Level") or 1) then s.ink+=stats.capacity-previousCapacity end
     s.ink=math.min(s.ink,stats.capacity)
-    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,2,p.equipped,p.rebirths,s.passes),PaintDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,1,p.equipped,p.rebirths,s.passes),Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,FixerReady=p.fixerReady,DiluentUses=p.diluentUses,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
+    local tint=selectedColor(p,s)
+    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=math.floor(creationDuration(p,s,2,tint)+.5),PaintDuration=math.floor(creationDuration(p,s,1,tint)+.5),SelectedColor=tint,Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,FixerReady=p.fixerReady,DiluentUses=p.diluentUses,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
     for _,pass in Catalog.Passes do player:SetAttribute(pass.key,s.passes[pass.key]==true) end
     local ls=player:FindFirstChild("leaderstats"); if ls then ls.Stars.Value=stars; ls.Level.Value=Catalog.Level(p.xp); ls.Rebirths.Value=p.rebirths end
-    event:FireClient(player,"Profile",{palette=p.palette,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag,inventory=p.inventory,loot=p.loot,trials=p.trials,pickupTimes=p.pickupTimes})
+    event:FireClient(player,"Profile",{palette=p.palette,selectedColor=tint,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag,inventory=p.inventory,loot=p.loot,trials=p.trials,pickupTimes=p.pickupTimes})
 end
 local function earnXP(p,amount)
     local gained=math.max(1,math.floor(amount*(1+p.rebirths*Catalog.Rebirth.xpBonus)+.5))
@@ -63,13 +77,22 @@ local function applyEquipment(player)
     local old=player.Character:FindFirstChild("ChromaticEquipment")
     if old then old:Destroy() end
     local gear=Instance.new("Model"); gear.Name="ChromaticEquipment"
-    local function piece(name,size,offset,color,material)
+    local function piece(name,size,offset,color,material,anchor,rotation)
+        anchor=anchor or root
         local part=Instance.new("Part")
         part.Name=name; part.Size=size; part.Color=color; part.Material=material
-        part.CFrame=root.CFrame*CFrame.new(offset); part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true
+        part.CFrame=anchor.CFrame*CFrame.new(offset)*(rotation or CFrame.identity); part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true;part.CastShadow=false
         part.Parent=gear
-        local weld=Instance.new("WeldConstraint",part); weld.Part0=root; weld.Part1=part
+        local weld=Instance.new("WeldConstraint",part); weld.Part0=anchor; weld.Part1=part
+        return part
     end
+    local hand=player.Character:FindFirstChild("RightHand") or player.Character:FindFirstChild("Right Arm") or root
+    local base=hand==root and Vector3.new(.95,-.35,.35) or Vector3.new(0,-.35,-.18)
+    local tint=Catalog.Colors[selectedColor(p,s)]
+    local upright=CFrame.Angles(0,0,math.pi/2)
+    local handle=piece("BrushHandle",Vector3.new(1.02,.2,.2),base,Color3.fromRGB(77,57,98),Enum.Material.SmoothPlastic,hand,upright);handle.Shape=Enum.PartType.Cylinder
+    local ferrule=piece("BrushFerrule",Vector3.new(.32,.38,.38),base+Vector3.new(0,-.63,0),Color3.fromRGB(229,194,126),Enum.Material.Metal,hand,upright);ferrule.Shape=Enum.PartType.Cylinder
+    local tip=piece("BrushTip",Vector3.new(.42,.65,.42),base+Vector3.new(0,-.98,0),tint.color,tint.material or Enum.Material.SmoothPlastic,hand);tip.Shape=Enum.PartType.Ball
     local reservoir=Catalog.Upgrade("Reservoir",p.equipped.Reservoir)
     local resin=Catalog.Upgrade("Resin",p.equipped.Resin)
     local mixer=Catalog.Upgrade("Mixer",p.equipped.Mixer)
@@ -91,6 +114,14 @@ local function applyEquipment(player)
         piece("PaintVialRight",Vector3.new(.27,.65,.34),Vector3.new(.77,.12,1.24),Color3.fromRGB(250,139,159),Enum.Material.Glass)
     end
     gear.Parent=player.Character
+end
+local function updateBrushColor(player)
+    local p,s=Profiles.Data[player],runtime[player]
+    local gear=player.Character and player.Character:FindFirstChild("ChromaticEquipment")
+    local tip=gear and gear:FindFirstChild("BrushTip")
+    if not p or not s or not tip then return end
+    local tint=Catalog.Colors[selectedColor(p,s)]
+    tip.Color=tint.color;tip.Material=tint.material or Enum.Material.SmoothPlastic
 end
 local function travel(player,stageIndex)
     local p,s=Profiles.Data[player],runtime[player]
@@ -180,13 +211,6 @@ end
 local function isVector(v)
     return typeof(v)=="Vector3" and math.isfinite(v.X) and math.isfinite(v.Y) and math.isfinite(v.Z)
 end
-local function validIndex(i,max) return type(i)=="number" and i%1==0 and i>=1 and i<=max end
-local function allowedColor(p,s,i)
-    if not validIndex(i,#Catalog.Colors) then return false end
-    local color=Catalog.Colors[i]
-    if color.pass then return s.passes[color.pass]==true end
-    return p.palette[tostring(i)]==true
-end
 local function removeModel(s,model)
     local i=table.find(s.models,model); if not i then return false end
     table.remove(s.models,i); model:Destroy(); return true
@@ -223,7 +247,7 @@ local function build(player,mode,colorIndex,size,points,cost,restored,spatial)
     local m=Instance.new("Model"); m.Name="Creation_"..HttpService:GenerateGUID(false); m:SetAttribute("Owner",player.UserId); m:SetAttribute("Mode",mode); m:SetAttribute("Salvage",restored and 0 or math.max(1,math.floor(cost*.35)))
     m:SetAttribute("ColorIndex",colorIndex); m:SetAttribute("BrushSize",size)
     if spatial then m:SetAttribute("SpatialPaint",true) end
-    local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped,p.rebirths,s.passes)*setting("creationDurationMultiplier",1,.5,2)
+    local duration=creationDuration(p,s,mode,colorIndex)
     if p.fixerReady then duration+=Catalog.Consumables.Fixer.duration end
     m:SetAttribute("ExpiresAt",workspace:GetServerTimeNow()+duration)
     local segments={}; local material=Catalog.Colors[colorIndex].material
@@ -315,6 +339,7 @@ local function refreshPass(player,pass)
     if ok and runtime[player]==state then
         state.passes[pass.key]=owns
         if pass.key=="PassBag" then applyEquipment(player) end
+        updateBrushColor(player)
         sync(player)
     end
 end
@@ -414,7 +439,23 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         if typeof(arg)~="Instance" or not arg:IsA("Model") or arg.Parent~=creations or arg:GetAttribute("Owner")~=player.UserId then return end
         local root=characterRoot(player); if not root or not arg.PrimaryPart or (root.Position-arg.PrimaryPart.Position).Magnitude>40 then return end
         if kind=="sell" then reclaim(player,arg) else removeModel(s,arg); sync(player) end
-    elseif kind=="buyColor" and validIndex(arg,#Catalog.Colors) then local c=Catalog.Colors[arg]; if not c.pass and not p.palette[tostring(arg)] and p.coins>=c.price then p.coins-=c.price; p.palette[tostring(arg)]=true; sync(player); message(player,"Nova tinta: "..c.name) end
+    elseif kind=="selectColor" and validIndex(arg,#Catalog.Colors) then
+        if not allowedColor(p,s,arg) then return end
+        p.selectedColor=arg;updateBrushColor(player);sync(player)
+    elseif kind=="buyColor" and validIndex(arg,#Catalog.Colors) then
+        local tint=Catalog.Colors[arg]
+        if tint.pass or not tint.price then return end
+        if p.palette[tostring(arg)] then p.selectedColor=arg;updateBrushColor(player);sync(player);return end
+        if not Catalog.CanUnlockColor(arg,Catalog.Level(p.xp),p.rebirths) then message(player,"Complete os requisitos desta tinta.");return end
+        if p.coins<tint.price then message(player,"Moedas insuficientes.");return end
+        p.coins-=tint.price;p.palette[tostring(arg)]=true;p.selectedColor=arg
+        updateBrushColor(player);sync(player);message(player,"Nova tinta equipada: "..tint.name)
+    elseif kind=="sellColor" and validIndex(arg,#Catalog.Colors) then
+        local refund=Catalog.ColorRefund(arg)
+        if refund<=0 or not p.palette[tostring(arg)] then return end
+        p.palette[tostring(arg)]=nil;p.coins+=refund
+        if p.selectedColor==arg then p.selectedColor=1 end
+        updateBrushColor(player);sync(player);message(player,"Tinta revendida por "..refund.." moedas.")
     elseif kind=="upgrade" and type(arg)=="table" and type(arg.category)=="string" then
         local options=Catalog.Upgrades[arg.category]
         if not options or not validIndex(arg.index,#options) then return end
