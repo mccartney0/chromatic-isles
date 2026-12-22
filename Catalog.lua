@@ -1,11 +1,11 @@
 local C = {}
 C.Modes = {
-    {name="Tinta", description="Colora superfícies", stars=0, cost=1},
-    {name="Estrutura", description="Cria muros sólidos e pode continuar sobre o vazio", stars=0, cost=2},
-    {name="Rampa", description="Arraste da borda para subir a outro patamar", stars=0, cost=3},
-    {name="Ponte", description="Arraste da borda sobre o vazio", stars=0, cost=3},
-    {name="Escultura", description="Cria blocos com física", stars=5, cost=4},
-    {name="Impulso", description="Cria trampolins mágicos", stars=8, cost=4},
+    {name="Tinta", description="Pinte o chão e complete marcas de cor", stars=0, cost=1},
+    {name="Estrutura", description="Construa muros e plataformas sólidas", stars=0, cost=2},
+    {name="Rampa", description="Suba patamares desenhando a partir da borda", stars=0, cost=3},
+    {name="Ponte", description="Atravesse vãos e conecte construções", stars=0, cost=3},
+    {name="Escultura", description="Crie pesos móveis para ativar placas e portões", stars=5, cost=4},
+    {name="Impulso", description="Crie plataformas que lançam jogadores para cima", stars=8, cost=4},
 }
 C.Colors = {
     {name="Coral", color=Color3.fromRGB(250,99,117), price=0},

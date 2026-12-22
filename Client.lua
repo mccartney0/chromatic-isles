@@ -1,6 +1,7 @@
 local Players=game:GetService("Players")
 local ReplicatedStorage=game:GetService("ReplicatedStorage")
 local UserInputService=game:GetService("UserInputService")
+local GuiService=game:GetService("GuiService")
 local RunService=game:GetService("RunService")
 local MarketplaceService=game:GetService("MarketplaceService")
 local TweenService=game:GetService("TweenService")
@@ -11,6 +12,16 @@ local event=ReplicatedStorage:WaitForChild("ChromaticEvent")
 local world=workspace:WaitForChild("ChromaticWorld")
 local pickupFolder=world:WaitForChild("WorldPickups")
 local ui=player:WaitForChild("PlayerGui"):WaitForChild("ChromaticHUD")
+-- ViewportFrame.CurrentCamera is local to the rendering client.
+for _,viewport in ui:GetDescendants() do
+    if viewport:IsA("ViewportFrame") then
+        local camera=viewport:FindFirstChildOfClass("Camera") or Instance.new("Camera",viewport)
+        camera.Name="IconCamera"
+        camera.FieldOfView=25
+        camera.CFrame=CFrame.lookAt(Vector3.new(3.1,2.1,5.1),Vector3.zero)
+        viewport.CurrentCamera=camera
+    end
+end
 local stats=ui.Stats; local tools=ui.Tools; local panel=ui.Panel; local content=panel.Content
 local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},inventory={},loot={},trials={},pickupTimes={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}}}
 local mode,color,size=1,1,1
@@ -18,7 +29,7 @@ local drawEnabled=true
 local erase=false
 local points=nil
 local preview=Instance.new("Folder",workspace); preview.Name="LocalStrokePreview"
-local bg=Color3.fromRGB(25,40,57); local card=Color3.fromRGB(42,66,82); local white=Color3.fromRGB(247,249,237); local lime=Color3.fromRGB(168,237,127); local muted=Color3.fromRGB(179,202,217)
+local bg=Color3.fromRGB(28,32,52); local card=Color3.fromRGB(45,51,76); local white=Color3.fromRGB(250,246,255); local lime=Color3.fromRGB(129,235,198); local muted=Color3.fromRGB(192,200,224)
 local function round(o,r) local c=Instance.new("UICorner",o); c.CornerRadius=UDim.new(0,r or 9) end
 local function button(parent,name,text,callback)
     local b=Instance.new("TextButton"); b.Name=name; b.Text=text; b.Size=UDim2.new(1,0,0,42); b.BackgroundColor3=card; b.TextColor3=white; b.BorderSizePixel=0; b.Font=Enum.Font.GothamBold; b.TextSize=13; b.TextWrapped=true; round(b); b.Parent=parent; b.Activated:Connect(callback); return b
@@ -44,10 +55,15 @@ local function clearPreview() preview:ClearAllChildren() end
 local function stopStroke() points=nil; clearPreview() end
 local modeButtons={}
 local function refresh()
-    stats.Balance.Text=string.format("%d moedas • %d★ • Nv.%d • R%d",player:GetAttribute("Coins") or 0,countStars(),player:GetAttribute("Level") or 1,player:GetAttribute("Rebirths") or 0)
+    stats.Balance.Text=tostring(player:GetAttribute("Coins") or 0)
+    stats.Stars.Text=string.format("%d / 65",countStars())
+    stats.Level.Text=string.format("NV. %d • R%d",player:GetAttribute("Level") or 1,player:GetAttribute("Rebirths") or 0)
     local ink=player:GetAttribute("Ink") or 0; local cap=player:GetAttribute("InkMax") or 100
-    stats.Ink.Text=string.format("PIGMENTO   %d / %d",ink,cap); stats.Bar.Fill.Size=UDim2.fromScale(math.clamp(ink/cap,0,1),1)
+    stats.Ink.Text=string.format("Pigmento   %d / %d",ink,cap); stats.Bar.Fill.Size=UDim2.fromScale(math.clamp(ink/cap,0,1),1)
     local stageNumber=player:GetAttribute("Stage") or 1
+    local activeStage=player:GetAttribute("ActiveStage") or 1
+    local active=C.Stages[activeStage]
+    ui.StageCard.NameLabel.Text=active and active.name or "Explore as ilhas"
     local stage=C.Stages[stageNumber]
     if stage then
         local done=0
@@ -58,23 +74,41 @@ local function refresh()
             stats.Mission.Text="Renascimento "..stage.rebirth.." libera o próximo mundo"
         else stats.Mission.Text=string.format("FASE %d/%d  •  Marcas %d/%d",stageNumber,#C.Stages,done,#stage.targets) end
     else stats.Mission.Text="Campanha concluída! Explore e ajude." end
-    for i,b in modeButtons do b.BackgroundColor3=(mode==i and not erase) and C.Colors[color].color:Lerp(bg,.28) or card; b.Text=C.Modes[i].name..(unlocked(i) and "" or ("  "..C.Modes[i].stars.."★")) end
-    tools.Controls.Color.Text="Cor: "..C.Colors[color].name; tools.Controls.Color.BackgroundColor3=C.Colors[color].color:Lerp(bg,.24)
-    tools.Controls:FindFirstChild("Size").Text="Pincel: "..({"P","M","G"})[size]; tools.Controls.Draw.Text=drawEnabled and "Desenhar ON" or "Desenhar OFF"
+    for i,b in modeButtons do
+        local selected=mode==i and not erase
+        b.BackgroundColor3=selected and C.Colors[color].color:Lerp(bg,.62) or card
+        b.Outline.Color=selected and C.Colors[color].color or Color3.fromRGB(186,167,255)
+        b.Outline.Transparency=selected and .05 or .85
+        b.NameLabel.TextColor3=unlocked(i) and white or muted
+        b.Lock.Text=unlocked(i) and "" or C.Modes[i].stars.."★"
+        b.ToolIcon.ImageTransparency=unlocked(i) and 0 or .42
+        b.Key.Visible=UserInputService.PreferredInput==Enum.PreferredInput.KeyboardAndMouse
+    end
+    tools.Controls.Color.Text="Cor: "..C.Colors[color].name; tools.Controls.Color.BackgroundColor3=C.Colors[color].color:Lerp(bg,.55)
+    tools.Controls:FindFirstChild("Size").Text="Pincel: "..({"P","M","G"})[size]; tools.Controls.Draw.Text=drawEnabled and "Pintar: ON" or "Explorar"
+    tools.Controls.Draw.BackgroundColor3=drawEnabled and Color3.fromRGB(59,97,91) or card
     tools.Controls.Erase.Text=erase and "Borracha ON" or "Borracha"
-    if player:GetAttribute("TrialActive") then
-        ui.Hint.Text=string.format("CIRCUITO  %ds  •  %d/%d",player:GetAttribute("TrialRemaining") or 0,player:GetAttribute("TrialProgress") or 0,player:GetAttribute("TrialTotal") or 0)
-        ui.Hint.TextColor3=Color3.fromRGB(146,237,255)
-    elseif not points then
+    tools.Controls.Erase.BackgroundColor3=erase and Color3.fromRGB(113,61,85) or card
+    local trial=ui.Trial
+    local trialActive=player:GetAttribute("TrialActive")==true
+    trial.Visible=trialActive
+    if trialActive then
+        local remaining=player:GetAttribute("TrialRemaining") or 0
+        trial.Time.Text=remaining.."s"
+        trial.Time.TextColor3=remaining<=10 and Color3.fromRGB(255,135,150) or white
+        trial.Progress.Text=string.format("%d/%d marcas",player:GetAttribute("TrialProgress") or 0,player:GetAttribute("TrialTotal") or 0)
+        trial.Bar.Fill.Size=UDim2.fromScale(math.clamp(remaining/C.TrialDuration(activeStage),0,1),1)
+    end
+    if not points then
         local buffs=player:GetAttribute("FixerReady") and " • Fixador pronto" or ""
         local uses=player:GetAttribute("DiluentUses") or 0
         if uses>0 then buffs..=" • Diluente "..uses end
-        ui.Hint.Text=(erase and "Toque na sua criação para apagar." or (drawEnabled and C.Modes[mode].description.." • arraste no mundo" or "Modo exploração • ative Desenhar para criar"))..buffs
+        ui.Hint.Text=(erase and "Toque na sua criação para apagar" or (drawEnabled and C.Modes[mode].description or "Modo exploração • ative Pintar para criar"))..buffs
         ui.Hint.TextColor3=white
     end
 end
 local function choose(i)
-    if not unlocked(i) then toast("Requer "..C.Modes[i].stars.." estrelas."); return end
+    if not unlocked(i) then toast(C.Modes[i].description.." • requer "..C.Modes[i].stars.." estrelas."); return end
     stopStroke(); mode=i; erase=false; drawEnabled=true; refresh()
 end
 for i=1,#C.Modes do local b=tools.Modes:FindFirstChild("Mode"..i); modeButtons[i]=b; b.Activated:Connect(function() choose(i) end) end
@@ -84,13 +118,18 @@ tools.Controls.Draw.Activated:Connect(function() stopStroke(); drawEnabled=not d
 tools.Controls.Erase.Activated:Connect(function() stopStroke(); erase=not erase; drawEnabled=true; refresh() end)
 tools.Controls.Undo.Activated:Connect(function() send("undo") end)
 local current=nil
+local compact=false
+local menuOpen=false
 local rebirthConfirm=0
 local function clearRows() for _,v in content:GetChildren() do if v:IsA("GuiObject") then v:Destroy() end end end
 local function row(text,detail,callback,colorValue,buttonText)
-    local f=Instance.new("Frame"); f.Name="Item"; f.Size=UDim2.new(1,-8,0,callback and 93 or 58); f.BackgroundColor3=card; f.BorderSizePixel=0; round(f); f.Parent=content
-    local l=Instance.new("TextLabel",f); l.Text=text; l.Font=Enum.Font.GothamBold; l.TextSize=15; l.TextColor3=colorValue or white; l.BackgroundTransparency=1; l.TextXAlignment=Enum.TextXAlignment.Left; l.Size=UDim2.new(1,-20,0,24); l.Position=UDim2.fromOffset(10,4)
-    local d=Instance.new("TextLabel",f); d.Text=detail; d.TextSize=12; d.Font=Enum.Font.Gotham; d.TextColor3=muted; d.BackgroundTransparency=1; d.TextWrapped=true; d.TextXAlignment=Enum.TextXAlignment.Left; d.Size=UDim2.new(1,-20,0,27); d.Position=UDim2.fromOffset(10,27)
-    if callback then local b=button(f,"Action",buttonText or "Selecionar",callback); b.Size=UDim2.new(1,-20,0,32); b.Position=UDim2.fromOffset(10,57); b.BackgroundColor3=bg; return b end
+    local f=Instance.new("Frame"); f.Name="Item"; f.Size=UDim2.new(1,-8,0,0); f.AutomaticSize=Enum.AutomaticSize.Y
+    f.BackgroundColor3=card; f.BorderSizePixel=0; round(f); f.Parent=content
+    local padding=Instance.new("UIPadding",f);padding.PaddingLeft=UDim.new(0,13);padding.PaddingRight=UDim.new(0,13);padding.PaddingTop=UDim.new(0,9);padding.PaddingBottom=UDim.new(0,9)
+    local list=Instance.new("UIListLayout",f);list.SortOrder=Enum.SortOrder.LayoutOrder;list.Padding=UDim.new(0,5)
+    local l=Instance.new("TextLabel",f); l.LayoutOrder=1;l.Text=text;l.Font=Enum.Font.GothamBold;l.TextSize=15;l.TextColor3=colorValue or white;l.BackgroundTransparency=1;l.TextXAlignment=Enum.TextXAlignment.Left;l.TextWrapped=true;l.Size=UDim2.new(1,0,0,19);l.AutomaticSize=Enum.AutomaticSize.Y
+    local d=Instance.new("TextLabel",f); d.LayoutOrder=2;d.Text=detail;d.TextSize=13;d.Font=Enum.Font.Gotham;d.TextColor3=muted;d.BackgroundTransparency=1;d.TextWrapped=true;d.TextXAlignment=Enum.TextXAlignment.Left;d.TextYAlignment=Enum.TextYAlignment.Top;d.Size=UDim2.new(1,0,0,17);d.AutomaticSize=Enum.AutomaticSize.Y
+    if callback then local b=button(f,"Action",buttonText or "Selecionar",callback);b.LayoutOrder=3;b.Size=UDim2.new(1,0,0,34);b.BackgroundColor3=bg;b.Selectable=true;return b end
 end
 local function updatePrice(b,id,infoType)
     if id<=0 then return end
@@ -101,6 +140,8 @@ local function updatePrice(b,id,infoType)
 end
 local function open(name)
     stopStroke(); current=name; panel.Visible=true; panel.Title.Text=name; clearRows()
+    if compact then menuOpen=false; ui.Navigation.Visible=false end
+    if UserInputService.PreferredInput==Enum.PreferredInput.Gamepad then GuiService.SelectedObject=panel.Close end
     if name=="Ateliê" then
         row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 55))
         if player:GetAttribute("PassBag") then row("Mochila Artista","Visual cosmético permanente",function() send("toggleBag") end,lime,profile.artistBag and "Retirar mochila" or "Equipar mochila") end
@@ -191,6 +232,15 @@ local function open(name)
         end
         row("Estruturas temporárias",string.format("Estruturas %ds • tinta %ds • aviso nos últimos 8s.",player:GetAttribute("BuildDuration") or 55,player:GetAttribute("PaintDuration") or 24))
         for i,m in C.Missions do local progress=m.metric=="stars" and countStars() or profile[m.metric] or 0; row(m.name,string.format("Missão bônus %d/%d • +%d moedas",math.min(progress,m.target),m.target,m.reward),nil,i<profile.mission and lime or white) end
+    elseif name=="Guia" then
+        row("Como construir","Selecione uma ferramenta e arraste a partir de uma superfície. Você pode continuar a partir da última construção.",nil,lime)
+        for i,m in C.Modes do
+            row(m.name,m.description..(m.stars>0 and (" • requer "..m.stars.." estrelas") or " • disponível desde o início"),nil,unlocked(i) and white or muted)
+        end
+        row("Corra por moedas","Aproxime-se do relógio de cada fase e inicie o circuito. Passe pelas marcas na ordem antes do tempo acabar.",nil,lime)
+        local active=player:GetAttribute("ActiveStage") or 1
+        row("Circuito desta fase",string.format("%ds • %d moedas e XP na primeira vitória. Recorde: %s",C.TrialDuration(active),C.TrialReward(active),profile.trials[tostring(active)] and profile.trials[tostring(active)].."s" or "—"))
+        row("Construções temporárias","Aumente capacidade, duração e recarga com nível, equipamentos e consumíveis.")
     elseif name=="Missões" then
         for i,m in C.Missions do local progress=m.metric=="stars" and countStars() or profile[m.metric] or 0; row(m.name,string.format("%s  %d/%d  •  +%d moedas",i<profile.mission and "Concluída" or "Desafio",math.min(progress,m.target),m.target,m.reward),nil,i<profile.mission and lime or white) end
         for i,m in C.Modes do row(m.name,"Desbloqueio com "..m.stars.." estrelas • "..m.description,nil,unlocked(i) and lime or muted) end
@@ -208,7 +258,14 @@ local function open(name)
         end
     end
 end
-panel.Close.Activated:Connect(function() current=nil; panel.Visible=false end)
+panel.Close.Activated:Connect(function() current=nil; panel.Visible=false; if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(panel) then GuiService.SelectedObject=nil end end)
+panel:GetPropertyChangedSignal("Visible"):Connect(function()
+    tools.Visible=not panel.Visible
+    ui.Hint.Visible=not panel.Visible
+    stats.Visible=not panel.Visible
+    ui.StageCard.Visible=not panel.Visible and (not compact or not menuOpen)
+    ui.MenuToggle.Visible=compact and not panel.Visible
+end)
 for _,b in ui.Navigation:GetChildren() do if b:IsA("TextButton") then b.Activated:Connect(function() if panel.Visible and current==b.Text then panel.Visible=false; current=nil else open(b.Text) end end) end end
 local function ray(screenPos)
     local camera=workspace.CurrentCamera; local cast=camera:ScreenPointToRay(screenPos.X,screenPos.Y)
@@ -346,11 +403,36 @@ world.AttributeChanged:Connect(function(key)
     end
 end)
 local function layout()
-    local v=workspace.CurrentCamera.ViewportSize; local scale=math.clamp(math.min(v.X/850,v.Y/490),.66,1)
+    local v=workspace.CurrentCamera.ViewportSize
+    compact=v.X<1050 or v.Y<530
+    local scale=compact and math.clamp(math.min(v.X/940,v.Y/490),.62,.9) or 1
     tools.Scale.Scale=scale; stats.Scale.Scale=scale; ui.Navigation.Scale.Scale=scale
-    ui.Navigation.AnchorPoint=Vector2.zero; ui.Navigation.Position=UDim2.fromOffset(14,18+126*scale)
+    ui.StageCard.Scale.Scale=scale;ui.Trial.Scale.Scale=scale
+    ui.MenuToggle.Visible=compact and not panel.Visible
+    ui.Navigation.Visible=not compact or menuOpen
+    ui.Navigation.Size=compact and UDim2.fromOffset(304,88) or UDim2.fromOffset(584,44)
+    ui.Navigation.AnchorPoint=Vector2.new(1,0)
+    ui.Navigation.Position=UDim2.new(1,-14,0,compact and 58 or 10)
+    for i=1,8 do
+        local b=ui.Navigation["Tab"..i]
+        b.Position=compact and UDim2.fromOffset(6+((i-1)%4)*74,5+math.floor((i-1)/4)*40) or UDim2.fromOffset(6+(i-1)*72,5)
+    end
+    ui.StageCard.Visible=not panel.Visible and (not compact or not menuOpen)
+    ui.StageCard.Position=UDim2.new(1,-14,0,compact and 59 or 64)
+    ui.Trial.Position=UDim2.new(.5,0,0,compact and math.floor(124*scale) or (v.X<1450 and 65 or 10))
+    local bottom=compact and 4 or 12
+    tools.Position=UDim2.new(.5,0,1,-bottom)
+    ui.Hint.Size=UDim2.fromOffset(math.floor(614*scale),math.floor(31*scale))
+    ui.Hint.TextSize=math.max(11,math.floor(13*scale))
+    ui.Hint.Position=UDim2.new(.5,0,1,-(bottom+math.floor(122*scale)+6))
+    ui.Toast.Size=UDim2.fromOffset(math.min(480,math.floor(v.X*.78)),44)
+    ui.Toast.Position=UDim2.new(.5,0,1,-(bottom+math.floor(153*scale)+13))
+    panel.Size=compact and UDim2.new(.78,0,.76,0) or UDim2.new(.9,0,.79,0)
+    panel.Position=UDim2.fromScale(.5,compact and .46 or .49)
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout); layout()
+ui.MenuToggle.Activated:Connect(function() menuOpen=not menuOpen; layout() end)
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 local function updateWorldLabels()
     local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     if not root then return end

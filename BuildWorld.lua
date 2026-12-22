@@ -11,7 +11,7 @@ local function part(parent,name,size,pos,color,material,collide,shape)
     if shape then p.Shape=shape end; p.Parent=parent; return p
 end
 local function board(text,pos,w,color)
-    local p=part(props,"Sign",V(w,5,.6),pos,color,nil,false)
+    local p=part(props,"Sign",V(w*.64,2.8,.4),pos-V(0,1.1,0),color,nil,false)
     for _,face in {Enum.NormalId.Front,Enum.NormalId.Back} do local g=Instance.new("SurfaceGui",p); g.Face=face; g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud=30
         local t=Instance.new("TextLabel",g); t.Size=UDim2.fromScale(1,1); t.Text=text; t.TextColor3=white; t.BackgroundTransparency=1; t.Font=Enum.Font.GothamBold; t.TextScaled=true end
     return p
@@ -51,7 +51,6 @@ local plaza=part(geometry,"Plaza",V(56,.2,48),V(0,.1,0),C(230,229,203),Enum.Mate
 for i=1,4 do local x=(i-2.5)*12; local tile=part(geometry,"PracticeTile",V(10,.24,10),V(x,.23,-16),({C(249,211,206),C(229,220,252),C(212,235,249),C(255,234,180)})[i]); tile:SetAttribute("PaintSurface",true) end
 local spawn=Instance.new("SpawnLocation"); spawn.Name="AtelierSpawn"; spawn.Size=V(7,.25,7); spawn.Position=V(0,.3,11); spawn.Transparency=1; spawn.Anchored=true; spawn.CanCollide=false; spawn.Neutral=true; spawn.Duration=0; spawn.Parent=world
 board("CHROMATIC ISLES  /  ATELIÊ",V(0,6,33),35,C(58,90,113))
-board("PINTE • CRIE • EXPLORE",V(0,5,-26),26,mint)
 local fountain=disk(props,"FountainBase",6,1,V(0,.6,-4),C(74,122,144),nil,false)
 disk(props,"FountainBowl",4.5,.6,V(0,1.4,-4),C(129,219,219),Enum.Material.Glass,false)
 for i=1,6 do local a=i*math.pi/3; local p=part(props,"PigmentJet",V(.6,3.5,.6),V(math.cos(a)*2,2.8,-4+math.sin(a)*2),({C(250,99,117),C(255,202,82),C(72,191,240)})[(i-1)%3+1],Enum.Material.Neon,false); p.Orientation=V(15*math.sin(a),0,15*math.cos(a)) end

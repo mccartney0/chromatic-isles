@@ -29,6 +29,33 @@ local function label(part,text,color,distance)
     t.TextColor3=color;t.Font=Enum.Font.GothamBold;t.TextScaled=true;t.Text=text
     local corner=Instance.new("UICorner",t);corner.CornerRadius=UDim.new(0,7)
 end
+local function circuitBeacon(start)
+    local model=Instance.new("Model",start);model.Name="CircuitBeacon"
+    local origin=start.Position
+    local violet=Color3.fromRGB(117,101,187)
+    local gold=Color3.fromRGB(245,190,96)
+    local pale=Color3.fromRGB(229,244,240)
+    local dark=Color3.fromRGB(47,49,82)
+    local function piece(name,offset,size,color,shape,rotation)
+        local p=object(model,name,origin+offset,size,color,Enum.Material.SmoothPlastic,shape)
+        p.CFrame=CFrame.new(origin+offset)*(rotation or CFrame.identity)
+        return p
+    end
+    local flat=CFrame.Angles(0,0,math.pi/2)
+    local upright=CFrame.Angles(0,math.pi/2,0)
+    piece("Pedestal",Vector3.new(0,-.96,0),Vector3.new(.38,3.6,3.6),violet,Enum.PartType.Cylinder,flat)
+    piece("PedestalTrim",Vector3.new(0,-.69,0),Vector3.new(.18,3.1,3.1),gold,Enum.PartType.Cylinder,flat)
+    piece("Stand",Vector3.new(0,-.23,0),Vector3.new(.8,.76,.68),dark)
+    piece("ClockShell",Vector3.new(0,.64,0),Vector3.new(.54,2.30,2.30),violet,Enum.PartType.Cylinder,upright)
+    for _,side in {-1,1} do
+        piece("ClockFace",Vector3.new(0,.64,.29*side),Vector3.new(.06,1.92,1.92),pale,Enum.PartType.Cylinder,upright)
+        piece("MinuteHand",Vector3.new(0,.91,.36*side),Vector3.new(.12,.57,.08),dark)
+        piece("HourHand",Vector3.new(.27,.64,.36*side),Vector3.new(.56,.12,.08),dark)
+        piece("Pin",Vector3.new(0,.64,.43*side),Vector3.new(.25,.25,.15),gold,Enum.PartType.Ball)
+    end
+    piece("Crown",Vector3.new(0,1.87,0),Vector3.new(.54,.26,.42),gold)
+    start.Transparency=1
+end
 local patterns=C.HazardPatterns
 local hazardNames=C.HazardNames
 local hazardColors={Sweep=Color3.fromRGB(255,160,84),Spinner=Color3.fromRGB(245,104,124),Pulse=Color3.fromRGB(255,85,105),Drop=Color3.fromRGB(255,182,100),Orbit=Color3.fromRGB(177,130,255),Wind=Color3.fromRGB(114,221,251)}
@@ -70,7 +97,8 @@ for i,stage in C.Stages do
     local circuit=Instance.new("Folder",trials);circuit.Name=tostring(i)
     local startPosition=safeGround(stage.spawn,Vector3.new(-5,0,5))+Vector3.new(0,1.3,0)
     local start=object(circuit,"Start",startPosition,Vector3.new(2,2.2,2),Color3.fromRGB(85,211,246),Enum.Material.Neon)
-    local prompt=Instance.new("ProximityPrompt",start);prompt.Name="Prompt";prompt.ActionText="Iniciar circuito";prompt.ObjectText="Corrida do pigmento";prompt.HoldDuration=.3;prompt.MaxActivationDistance=9;prompt.RequiresLineOfSight=false
+    circuitBeacon(start)
+    local prompt=Instance.new("ProximityPrompt",start);prompt.Name="Prompt";prompt.ActionText="Iniciar corrida";prompt.ObjectText="Circuito • "..C.TrialReward(i).." moedas / "..C.TrialDuration(i).."s";prompt.HoldDuration=.3;prompt.MaxActivationDistance=7;prompt.RequiresLineOfSight=false
     label(start,"CIRCUITO "..C.TrialDuration(i).."s",Color3.fromRGB(179,241,255),65)
     local selected=#spots<=3 and spots or {spots[1],spots[math.ceil(#spots/2)],spots[#spots]}
     for j,point in selected do
