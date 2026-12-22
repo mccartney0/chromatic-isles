@@ -48,7 +48,7 @@ local function sync(player)
     if stats.capacity>previousCapacity and Catalog.Level(p.xp)>(player:GetAttribute("Level") or 1) then s.ink+=stats.capacity-previousCapacity end
     s.ink=math.min(s.ink,stats.capacity)
     local tint=selectedColor(p,s)
-    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=math.floor(creationDuration(p,s,2,tint)+.5),PaintDuration=math.floor(creationDuration(p,s,1,tint)+.5),SelectedColor=tint,Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,FixerReady=p.fixerReady,DiluentUses=p.diluentUses,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
+    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,StarBalance=math.max(0,stars-p.starsSpent),Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=math.floor(creationDuration(p,s,2,tint)+.5),PaintDuration=math.floor(creationDuration(p,s,1,tint)+.5),SelectedColor=tint,Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,FixerReady=p.fixerReady,DiluentUses=p.diluentUses,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
     for _,pass in Catalog.Passes do player:SetAttribute(pass.key,s.passes[pass.key]==true) end
     local ls=player:FindFirstChild("leaderstats"); if ls then ls.Stars.Value=stars; ls.Level.Value=Catalog.Level(p.xp); ls.Rebirths.Value=p.rebirths end
     event:FireClient(player,"Profile",{palette=p.palette,selectedColor=tint,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag,inventory=p.inventory,loot=p.loot,trials=p.trials,pickupTimes=p.pickupTimes})
@@ -464,8 +464,14 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         local key=tostring(arg.index)
         if not owned[key] then
             if Catalog.Level(p.xp)<item.level or p.rebirths<(item.rebirth or 0) then message(player,"Requer nível "..item.level.." e "..(item.rebirth or 0).." renascimentos."); return end
-            if p.coins<item.price then message(player,"Moedas insuficientes"); return end
-            p.coins-=item.price; owned[key]=true
+            if item.starCost then
+                if countStars(p)-p.starsSpent<item.starCost then message(player,"Estrelas insuficientes."); return end
+                p.starsSpent+=item.starCost
+            else
+                if p.coins<item.price then message(player,"Moedas insuficientes"); return end
+                p.coins-=item.price
+            end
+            owned[key]=true
         end
         p.equipped[arg.category]=arg.index
         applyEquipment(player); sync(player); message(player,item.name.." equipado")

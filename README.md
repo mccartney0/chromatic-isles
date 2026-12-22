@@ -26,11 +26,11 @@ Sandbox multiplayer de pintura e construção 3D no Roblox. Desenvolvido para a 
 
 A campanha percorre oito regiões: Ateliê, Bosque Prisma, Costa Coral, Jardim Celeste, Observatório, Arquipélago Esmeralda, Montanhas Rubi e Cidadela Cromática. As três últimas ampliam a exploração com cadeias de ilhas, terraços e desafios que combinam ferramentas. As marcas concluídas são compartilhadas no servidor. Cada jogador contribui com pelo menos uma marca e recolhe suas próprias estrelas para receber a recompensa e desbloquear a próxima fase. Jogadores avançados podem retornar às fases anteriores para ajudar amigos.
 
-O pigmento é consumido ao criar e se recupera gradualmente. Cada nível concede automaticamente +3 de capacidade, +0,15 de regeneração por segundo e +1 segundo de duração (até o nível 25). Os ganhos maiores vêm dos equipamentos permanentes comprados com moedas. As estruturas começam em 65 segundos e tornam-se mais duráveis. A tinta começa em 36 segundos. O aviso visual aparece nos oito segundos finais. O menu Fases permite viajar aos checkpoints desbloqueados; a queda de uma ilha devolve o jogador ao checkpoint.
+O pigmento é consumido ao criar e se recupera gradualmente. Cada nível concede automaticamente +3 de capacidade e +0,15 de regeneração por segundo (até o nível 25). A duração inicial é de 55 segundos para estruturas e 24 segundos para tinta. As tintas equipadas e resinas adquiridas com estrelas aumentam a duração. O aviso visual aparece nos oito segundos finais. O menu Fases permite viajar aos checkpoints desbloqueados; a queda de uma ilha devolve o jogador ao checkpoint.
 
 ## Coleção de tintas
 
-A revisão 41 acrescenta uma coleção de 25 tintas: quatro iniciais, 16 adquiridas com moedas e cinco premium. O menu Tintas oferece filtros por coleção, loja e premium, mostra raridade, requisitos, preço e bônus de duração. As tintas adquiridas com moedas podem ser revendidas à loja por 45% do preço original. A cor equipada é persistida, aparece na ponta do pincel e concede um bônus de 2 a 16 segundos conforme a tinta. O bônus se soma aos equipamentos e à progressão.
+A revisão 41 acrescenta uma coleção de 25 tintas: quatro iniciais, 16 adquiridas com moedas e cinco premium. O menu Tintas oferece filtros por coleção, loja e premium, mostra raridade, requisitos, preço e bônus de duração. As tintas adquiridas com moedas podem ser revendidas à loja por 45% do preço original. A cor equipada é persistida, aparece na ponta do pincel e concede um bônus de 2 a 16 segundos conforme a tinta. O bônus se soma aos equipamentos e benefícios do renascimento.
 
 Paleta Mineral (49 Robux) inclui Rubelita, Malaquita e Opala, com +4 segundos por tinta equipada. Pacote Aurora (199 Robux) inclui Aurora e Ouro, com +6 segundos por tinta equipada. Os passes existentes permanecem à venda com os preços anteriores.
 ## Renascimento e mundos
@@ -70,7 +70,7 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 ## Equipamentos e exploração
 
 - Reservatórios aumentam a capacidade e aparecem como um equipamento no avatar.
-- Resinas aumentam a duração das formas e aparecem como cartuchos.
+- Resinas aumentam a duração das formas e aparecem como cartuchos. Custam 2, 4, 6, 9, 12 ou 16 estrelas e concedem respectivamente +5, +10, +17, +25, +32 ou +40 segundos enquanto equipadas. O saldo disponível é separado do total de estrelas descobertas, mantendo desbloqueios e missões. Resinas já adquiridas continuam disponíveis.
 - Misturadores aumentam a regeneração e o rendimento da destilação.
 - Cristais interativos espalhados pela campanha dão XP, moedas e pigmento. Cada cristal tem uma recarga individual de 45 segundos.
 - Equipamentos avançados são desbloqueados por nível e renascimento; os itens adquiridos nas revisões anteriores são migrados para seus equivalentes.
@@ -90,6 +90,8 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Correção de duração publicada após a revisão 42 salva. Teste individual validou duração base de 24/55 segundos sem passes, ausência de bônus automático de XP, compra de resina com estrelas, recusa por saldo insuficiente e equipagem repetida sem cobrar novamente. Compra de tintas soma o bônus à resina equipada.
 
 - Revisão 41 publicada privadamente e confirmada no Creator Hub. Testes individuais validaram compra, revenda, saldo, bloqueios por nível e renascimento, colorização do pincel, duração real da pintura e compras repetidas sem cobrança duplicada. No simulador iPhone 17 Pro em paisagem, os filtros e a compra por toque foram verificados. O catálogo ativo contém cinco passes e quatro produtos. Nenhuma compra real de Robux foi realizada.
 

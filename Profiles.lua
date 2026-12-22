@@ -6,7 +6,7 @@ local store=live and DSS:GetDataStore("ChromaticIslesProfiles_v1")
 local rank=live and DSS:GetOrderedDataStore("ChromaticIslesXP_v1")
 local session=game.JobId
 local function defaults()
-    return {coins=150,xp=0,stars={},palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,selectedColor=1,strokes=0,builds=0,sold=0,mission=1,stage=1,artistBag=true,rebirths=0,lifetimeXP=0,stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}},inventory={},loot={},pickupTimes={},trials={},fixerReady=false,diluentUses=0,receipts={},gallery={}}
+    return {coins=150,xp=0,stars={},starsSpent=0,palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,selectedColor=1,strokes=0,builds=0,sold=0,mission=1,stage=1,artistBag=true,rebirths=0,lifetimeXP=0,stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}},inventory={},loot={},pickupTimes={},trials={},fixerReady=false,diluentUses=0,receipts={},gallery={}}
 end
 local function copy(t)
     local out={}; for k,v in t do out[k]=type(v)=="table" and copy(v) or v end; return out
@@ -20,6 +20,8 @@ local function merge(data)
         if data.equipped[old] and data.equipped[new]==nil then data.equipped[new]=data.equipped[old] end
         data.upgrades[old]=nil; data.equipped[old]=nil
     end
+    local collected=0; for _,found in data.stars do if found then collected+=1 end end
+    data.starsSpent=math.isfinite(data.starsSpent) and math.clamp(math.floor(data.starsSpent),0,collected) or 0
     data.rebirths=math.clamp(math.floor(data.rebirths),0,10)
     if not math.isfinite(data.selectedColor) or data.selectedColor<1 or data.selectedColor%1~=0 then data.selectedColor=1 end
     for i=1,4 do data.palette[tostring(i)]=true end

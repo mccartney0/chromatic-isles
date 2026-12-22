@@ -52,7 +52,7 @@ C.Brushes = {
     {name="Pincel Prisma", price=1100, level=4, capacity=165, regen=9.5},
     {name="Pincel Celeste", price=2800, level=7, capacity=210, regen=10.5},
 }
-C.Progression = {capacityPerLevel=3, regenPerLevel=.15, durationPerLevel=1, bonusLevelCap=24}
+C.Progression = {capacityPerLevel=3, regenPerLevel=.15, bonusLevelCap=24}
 C.Upgrades = {
     Reservoir = {
         {name="Frasco básico",price=0,level=1,capacity=0,color=Color3.fromRGB(190,205,219)},
@@ -64,13 +64,13 @@ C.Upgrades = {
         {name="Cápsula Infinita",price=10500,level=5,rebirth=3,capacity=95,color=Color3.fromRGB(225,144,255)},
     },
     Resin = {
-        {name="Ligante comum",price=0,level=1,duration=0,color=Color3.fromRGB(190,205,219)},
-        {name="Resina Flexível",price=330,level=2,duration=5,color=Color3.fromRGB(110,236,216)},
-        {name="Resina de Pétala",price=980,level=3,duration=10,color=Color3.fromRGB(255,157,212)},
-        {name="Resina Violeta",price=2400,level=6,duration=17,color=Color3.fromRGB(154,125,255)},
-        {name="Resina Dourada",price=5000,level=9,duration=25,color=Color3.fromRGB(255,190,86)},
-        {name="Resina de Âmbar",price=7200,level=4,rebirth=2,duration=32,color=Color3.fromRGB(255,157,80)},
-        {name="Resina de Obsidiana",price=11500,level=6,rebirth=3,duration=40,color=Color3.fromRGB(174,132,255)},
+        {name="Ligante comum",price=0,starCost=0,level=1,duration=0,color=Color3.fromRGB(190,205,219)},
+        {name="Resina Flexível",starCost=2,level=1,duration=5,color=Color3.fromRGB(110,236,216)},
+        {name="Resina de Pétala",starCost=4,level=1,duration=10,color=Color3.fromRGB(255,157,212)},
+        {name="Resina Violeta",starCost=6,level=1,duration=17,color=Color3.fromRGB(154,125,255)},
+        {name="Resina Dourada",starCost=9,level=1,duration=25,color=Color3.fromRGB(255,190,86)},
+        {name="Resina de Âmbar",starCost=12,level=1,rebirth=2,duration=32,color=Color3.fromRGB(255,157,80)},
+        {name="Resina de Obsidiana",starCost=16,level=1,rebirth=3,duration=40,color=Color3.fromRGB(174,132,255)},
     },
     Mixer = {
         {name="Misturador básico",price=0,level=1,regen=0,harvest=0,color=Color3.fromRGB(115,213,225)},
@@ -112,12 +112,12 @@ function C.Stats(xp,brushIndex,equipped,rebirths,passes)
     return {
         capacity=brush.capacity+bonus*C.Progression.capacityPerLevel+reservoir.capacity+rebirth*C.Rebirth.capacity+20*cartridge,
         regen=brush.regen+bonus*C.Progression.regenPerLevel+mixer.regen+rebirth*C.Rebirth.regen,
-        durationBonus=bonus*C.Progression.durationPerLevel+(brushIndex-1)*4+resin.duration+rebirth*C.Rebirth.duration+8*cartridge,
+        durationBonus=(brushIndex-1)*4+resin.duration+rebirth*C.Rebirth.duration+8*cartridge,
     }
 end
 function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths,passes,colorIndex)
     local stage=C.Stages[stageIndex]
-    local base=mode==1 and 36 or stage.duration+10
+    local base=mode==1 and 24 or stage.duration
     return base+C.Stats(xp,brushIndex,equipped,rebirths,passes).durationBonus+C.ColorDuration(colorIndex)
 end
 C.Sizes = {1.3,2.3,3.5}

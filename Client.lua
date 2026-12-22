@@ -76,7 +76,7 @@ local function refreshInk()
 end
 local function refresh()
     stats.Balance.Text=tostring(player:GetAttribute("Coins") or 0)
-    stats.Stars.Text=string.format("%d / 65",countStars())
+    stats.Stars.Text=string.format("%d livres",player:GetAttribute("StarBalance") or 0)
     stats.Level.Text=string.format("NV. %d • R%d",player:GetAttribute("Level") or 1,player:GetAttribute("Rebirths") or 0)
     refreshInk()
     local stageNumber=player:GetAttribute("Stage") or 1
@@ -239,14 +239,14 @@ local function open(name)
     panel.Size=compact and UDim2.new(.78,0,name=="Tintas" and .88 or .76,0) or UDim2.new(.9,0,.79,0)
     if UserInputService.PreferredInput==Enum.PreferredInput.Gamepad then GuiService.SelectedObject=panel.Close end
     if name=="Ateliê" then
-        row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 65))
+        row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 55))
         if player:GetAttribute("PassBag") then row("Mochila Artista","Visual cosmético permanente",function() send("toggleBag") end,lime,profile.artistBag and "Retirar mochila" or "Equipar mochila") end
-        row("Nível aumenta o poder","A cada nível: +3 pigmentos, +0,15/s e +1s de duração, até o nível 25.")
+        row("Nível aumenta o poder","A cada nível: +3 pigmentos e +0,15/s, até o nível 25. Compre tintas e resinas para aumentar a duração.")
         for i,b in C.Brushes do row(b.name,string.format("Nv. %d • %d pigmentos • +%ds duração • %d moedas",b.level,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0,ownedPasses()).capacity,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0,ownedPasses()).durationBonus,b.price),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
         row("Coleção de tintas", "Compre, equipe e revenda pigmentos. Cores especiais aumentam a duração.",function() open("Tintas") end,C.Colors[color].color,"Abrir paleta")
     elseif name=="Tintas" then
         local count=0;for i in C.Colors do if available(i) then count+=1 end end
-        row("Paleta cromática • "..count.."/"..#C.Colors,string.format("%s equipada • tinta %ds • estruturas %ds",C.Colors[color].name,player:GetAttribute("PaintDuration") or 36,player:GetAttribute("BuildDuration") or 65),nil,lime)
+        row("Paleta cromática • "..count.."/"..#C.Colors,string.format("%s equipada • tinta %ds • estruturas %ds",C.Colors[color].name,player:GetAttribute("PaintDuration") or 24,player:GetAttribute("BuildDuration") or 55),nil,lime)
         local filters=Instance.new("Frame");filters.Name="Filters";filters.LayoutOrder=1;filters.Size=UDim2.new(1,-8,0,34);filters.BackgroundTransparency=1;filters.Parent=content
         for i,name in {"Todas","Coleção","Loja","Premium"} do
             local b=button(filters,"Filter_"..i,name,function() paintFilter=name;open("Tintas");content.CanvasPosition=Vector2.zero end)
@@ -258,14 +258,16 @@ local function open(name)
         end
     elseif name=="Melhorias" then
         row("Equipamentos permanentes","Combine reservatório, resina e misturador com o seu pincel.",nil,lime)
-        for _,category in {"Reservoir","Resin","Mixer"} do
+        row("Estrelas para melhorias",string.format("%d disponíveis • %d/65 encontradas. Gastar estrelas não bloqueia fases.",player:GetAttribute("StarBalance") or 0,countStars()),nil,lime)
+        for _,category in {"Resin","Reservoir","Mixer"} do
             local heading=category=="Reservoir" and "Reservatórios • capacidade" or category=="Resin" and "Resinas • duração" or "Misturadores • recarga e destilação"
             row(heading,category=="Mixer" and "Explore cristais de pigmento para destilar e ganhar XP." or "Equipamento físico visível no personagem.",nil,lime)
             for i,item in C.Upgrades[category] do
                 local equipped=profile.equipped[category]==i
                 local owned=profile.upgrades[category][tostring(i)]
                 local detail=category=="Reservoir" and "+"..item.capacity.." pigmentos" or category=="Resin" and "+"..item.duration.."s de duração" or "+"..item.regen.." pigmentos/s • +"..item.harvest.." destilação"
-                row(item.name,string.format("%s • Nv. %d • R%d • %d moedas",detail,item.level,item.rebirth or 0,item.price),function()
+                local price=item.starCost and (item.starCost.." estrelas") or (item.price.." moedas")
+                row(item.name,string.format("%s • Nv. %d • R%d • %s",detail,item.level,item.rebirth or 0,price),function()
                     send("upgrade",{category=category,index=i})
                 end,item.color,equipped and "Equipado" or owned and "Equipar" or "Comprar")
             end
@@ -339,7 +341,7 @@ local function open(name)
                 end
             end
         end
-        row("Estruturas temporárias",string.format("Estruturas %ds • tinta %ds • aviso nos últimos 8s.",player:GetAttribute("BuildDuration") or 65,player:GetAttribute("PaintDuration") or 36))
+        row("Estruturas temporárias",string.format("Estruturas %ds • tinta %ds • aviso nos últimos 8s.",player:GetAttribute("BuildDuration") or 55,player:GetAttribute("PaintDuration") or 24))
         for i,m in C.Missions do local progress=m.metric=="stars" and countStars() or profile[m.metric] or 0; row(m.name,string.format("Missão bônus %d/%d • +%d moedas",math.min(progress,m.target),m.target,m.reward),nil,i<profile.mission and lime or white) end
     elseif name=="Guia" then
         row("Como construir","Selecione uma ferramenta e arraste a partir de uma superfície. Você pode continuar a partir da última construção.",nil,lime)
