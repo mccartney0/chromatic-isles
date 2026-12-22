@@ -485,8 +485,9 @@ local function updatePickupVisuals()
     for _,group in pickupFolder:GetChildren() do
         for _,node in group:GetChildren() do
             local hidden=(profile.pickupTimes[node.Name] or 0)>now
-            node.LocalTransparencyModifier=hidden and 1 or 0
-            local gui=node:FindFirstChildOfClass("BillboardGui"); if gui then gui.Enabled=false end
+            local transparency=hidden and 1 or 0
+            if node.LocalTransparencyModifier~=transparency then node.LocalTransparencyModifier=transparency end
+            local gui=node:FindFirstChildOfClass("BillboardGui"); if gui and gui.Enabled then gui.Enabled=false end
         end
     end
 end
@@ -494,10 +495,14 @@ local function hideStars()
     local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     for _,star in world.Stars:GetChildren() do
         local found=profile.stars[tostring(star:GetAttribute("StarId") or tonumber(star.Name:match("%d+$")))]
-        star.LocalTransparencyModifier=found and 1 or 0
-        local gui=star:FindFirstChildOfClass("BillboardGui");if gui then gui.Enabled=false end
+        local transparency=found and 1 or 0
+        if star.LocalTransparencyModifier~=transparency then star.LocalTransparencyModifier=transparency end
+        local gui=star:FindFirstChildOfClass("BillboardGui");if gui and gui.Enabled then gui.Enabled=false end
         local light=star:FindFirstChildOfClass("PointLight")
-        if light then light.Enabled=not found and root~=nil and (star.Position-root.Position).Magnitude<55 end
+        if light then
+            local enabled=not found and root~=nil and (star.Position-root.Position).Magnitude<55
+            if light.Enabled~=enabled then light.Enabled=enabled end
+        end
     end
 end
 event.OnClientEvent:Connect(function(kind,a,b)
@@ -521,13 +526,19 @@ event.OnClientEvent:Connect(function(kind,a,b)
         end
     end
 end)
+local refreshQueued=false
+local function queueRefresh()
+    if refreshQueued then return end
+    refreshQueued=true
+    task.defer(function() refreshQueued=false;refresh() end)
+end
 player.AttributeChanged:Connect(function(name)
     if name=="Ink" then refreshInk()
-    else refresh() end
+    else queueRefresh() end
 end)
 world.AttributeChanged:Connect(function(key)
     if key:sub(1,6)=="Stage_" then
-        refresh()
+        queueRefresh()
         if current=="Fases" then open(current) end
     end
 end)
@@ -613,6 +624,12 @@ local function updateBiome(position)
         ambientTween=TweenService:Create(ambient,info,{Color=colors[1],Decay=colors[2],Density=colors[4]});ambientTween:Play()
     end
 end
+local currentWorldLabel,currentTrialLabel
+local function showLabel(previous,nextLabel)
+    if previous~=nextLabel and previous and previous.Parent then previous.Enabled=false end
+    if nextLabel and not nextLabel.Enabled then nextLabel.Enabled=true end
+    return nextLabel
+end
 local function updateWorldLabels()
     local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     if not root then return end
@@ -631,26 +648,21 @@ local function updateWorldLabels()
             for _,part in group:GetChildren() do
                 local gui=part:FindFirstChildOfClass("BillboardGui")
                 if gui and part:IsA("BasePart") then
-                    gui.Enabled=false
                     local distance=(part.Position-root.Position).Magnitude
                     if distance<nearestDistance then nearest,nearestDistance=gui,distance end
                 end
             end
         end
     end
-    if nearest then nearest.Enabled=true end
+    currentWorldLabel=showLabel(currentWorldLabel,nearest)
     local trials=world:FindFirstChild("WorldTrials")
-    if trials then
-        for _,group in trials:GetChildren() do
-            for _,part in group:GetChildren() do
-                local gui=part:FindFirstChildOfClass("BillboardGui")
-                if gui then
-                    gui.Enabled=tonumber(group.Name)==stage and player:GetAttribute("TrialActive")==true
-                        and tonumber(part.Name)==(player:GetAttribute("TrialProgress") or 0)+1
-                end
-            end
-        end
+    local trialLabel
+    if trials and player:GetAttribute("TrialActive")==true then
+        local group=trials:FindFirstChild(tostring(stage))
+        local node=group and group:FindFirstChild(tostring((player:GetAttribute("TrialProgress") or 0)+1))
+        trialLabel=node and node:FindFirstChildOfClass("BillboardGui")
     end
+    currentTrialLabel=showLabel(currentTrialLabel,trialLabel)
 end
 task.spawn(function() while task.wait(.65) do updatePickupVisuals();hideStars();updateWorldLabels() end end)
 refresh(); send("sync"); task.delay(2,function() send("sync") end)

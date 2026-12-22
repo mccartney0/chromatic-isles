@@ -39,10 +39,11 @@ local function mesh(parent,key,surface,height,top,color)
     local w,d=surface.Size.X,surface.Size.Z
     local p=template:Clone()
     p.Name=key;p.Size=Vector3.new(extents.X*w,extents.Z*height,extents.Y*d)
-    p.CFrame=CFrame.new(surface.Position.X+center.X*w,top+center.Z*height,surface.Position.Z-center.Y*d)
+    -- Studio's glTF importer maps Blender X to -X and Blender Y to +Z.
+    p.CFrame=CFrame.new(surface.Position.X-center.X*w,top+center.Z*height,surface.Position.Z+center.Y*d)
     p.Color=color;p.Material=Enum.Material.SmoothPlastic
     p.Anchored=true;p.CanCollide=false;p.CanQuery=false;p.CanTouch=false;p.CastShadow=false
-    p.RenderFidelity=Enum.RenderFidelity.Performance
+    p.RenderFidelity=Enum.RenderFidelity.Automatic
     p.Parent=parent
     return p
 end
@@ -72,15 +73,21 @@ for _,m in world.Islands:GetDescendants() do
     local art=Instance.new("Model");art.Name="TerrainArt"
     local cap=mesh(art,biome.."Cap",surface,capHeight,top,surface.Color)
     local cliff=mesh(art,biome.."Cliff",surface,math.max(4,depth-capHeight),top-capHeight,rockColor)
-    cliff.CastShadow=true
+    -- Both meshes sit below or at the walking plane, so they need no shadow pass.
+    cliff.CastShadow=false
     art.PrimaryPart=cap
     if existing then existing:Destroy() end
     art.Parent=m
+    -- Stream the collider, terrain and attached props as one island.
+    m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
     surface.Transparency=1;surface.CastShadow=false
     for _,p in m:GetChildren() do
         if p:IsA("BasePart") and oldRock[p.Name] and not p.CanCollide then p:Destroy();removed+=1 end
     end
     changed+=1
 end
+-- Keep the 360-stud painting ray inside the target radius and stream island art together.
+workspace.StreamingMinRadius=96
+workspace.StreamingTargetRadius=512
 game:GetService("ChangeHistoryService"):SetWaypoint("Original Blender island terrain")
 return {islands=changed,removedBlocks=removed,visualMeshes=changed*2}
