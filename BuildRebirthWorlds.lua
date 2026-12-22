@@ -21,7 +21,7 @@ local function block(parent,name,pos,size,color,material,collision)
     return part
 end
 local function sign(part,text,color,distance)
-    local gui=Instance.new("BillboardGui",part); gui.Size=UDim2.fromOffset(165,44); gui.StudsOffset=Vector3.new(0,2,0); gui.MaxDistance=distance or 85; gui.AlwaysOnTop=true
+    local gui=Instance.new("BillboardGui",part); gui.Size=UDim2.fromOffset(165,44); gui.StudsOffset=Vector3.new(0,2,0); gui.MaxDistance=20; gui.AlwaysOnTop=false; gui.Enabled=false
     local label=Instance.new("TextLabel",gui); label.Name="Label"; label.Size=UDim2.fromScale(1,1); label.BackgroundColor3=Color3.fromRGB(25,40,57); label.BackgroundTransparency=.12
     label.TextColor3=color; label.Text=text; label.TextScaled=true; label.Font=Enum.Font.GothamBold
     local corner=Instance.new("UICorner",label); corner.CornerRadius=UDim.new(0,8)

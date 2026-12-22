@@ -7,6 +7,8 @@ Sandbox multiplayer de pintura e construção 3D no Roblox. Desenvolvido para a 
 - Abra `Chromatic Isles.rbxl` no Roblox Studio para editar o mapa e testar o jogo completo.
 - Use o modo **Play** para testar individualmente ou **Server and Clients** para multiplayer.
 - Arraste no cenário para pintar ou criar objetos. Use as teclas 1 a 6, ou os botões da interface, para selecionar ferramentas. Z desfaz o último desenho e X alterna a borracha.
+- Pontes e rampas estão disponíveis desde o início. Comece em uma superfície firme, arraste sobre o vazio e continue a partir da extremidade da última construção. As estruturas são compartilhadas entre jogadores.
+- A prévia mostra quanto pigmento o traço consome. Um traço maior que o saldo é interrompido no ponto alcançável, preservando a parte construída.
 - A experiência privada encontra-se em [Chromatic Isles](https://www.roblox.com/games/83164753714467/Chromatic-Isles).
 
 ## Sistemas
@@ -67,6 +69,8 @@ Todas as 18 fases possuem circuitos pessoais com tempo e recompensas de primeira
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Revisão 23 publicada privadamente e confirmada no Creator Hub. Foram validados o arraste real do mouse sobre o vazio, a travessia física do Ateliê à Costa Coral por uma rampa, a continuação por outra ponte, o recorte pelo saldo de pigmento e a redução de textos flutuantes. Testes locais com 2 e 4 clientes confirmaram que as pontes são recortadas pelo saldo individual e possuem colisão compartilhada.
 
 - Revisão 22 publicada privadamente e ambos os kits confirmados à venda. Teste com quatro clientes validou coleta independente do mesmo item, desaparecimento local e animação de obstáculos.
 - Revisão 22: teste com dois clientes validou coleta individual, venda, compra com moedas, duração do fixador, desconto do diluente, recarga, circuito individual com conclusão e expiração de tempo, armadilha móvel e penalidade. Teste de recibos isolados verificou kits, duplicação, timeout após commit, consumo, salvamento e recarga do perfil.

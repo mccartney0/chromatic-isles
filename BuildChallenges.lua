@@ -24,7 +24,7 @@ local function object(parent,name,pos,size,color,material,shape)
     p.Parent=parent;return p
 end
 local function label(part,text,color,distance)
-    local b=Instance.new("BillboardGui",part);b.Size=UDim2.fromOffset(125,36);b.StudsOffset=Vector3.new(0,2.2,0);b.AlwaysOnTop=true;b.MaxDistance=distance or 40
+    local b=Instance.new("BillboardGui",part);b.Size=UDim2.fromOffset(110,32);b.StudsOffset=Vector3.new(0,2.2,0);b.AlwaysOnTop=false;b.MaxDistance=part:GetAttribute("Stage") and 16 or 45;b.Enabled=false
     local t=Instance.new("TextLabel",b);t.Name="Label";t.Size=UDim2.fromScale(1,1);t.BackgroundTransparency=.2;t.BackgroundColor3=Color3.fromRGB(31,44,65)
     t.TextColor3=color;t.Font=Enum.Font.GothamBold;t.TextScaled=true;t.Text=text
     local corner=Instance.new("UICorner",t);corner.CornerRadius=UDim.new(0,7)

@@ -220,7 +220,7 @@ local function bounce(character,part)
     if player then event:FireClient(player,"Bounce",part) end
 end
 local function build(player,mode,colorIndex,size,points,cost,restored)
-    local p,s=Profiles.Data[player],runtime[player]; local width=Catalog.Sizes[size]; local color=Catalog.Colors[colorIndex].color
+    local p,s=Profiles.Data[player],runtime[player]; local width=Catalog.StrokeWidth(mode,size); local color=Catalog.Colors[colorIndex].color
     local m=Instance.new("Model"); m.Name="Creation_"..HttpService:GenerateGUID(false); m:SetAttribute("Owner",player.UserId); m:SetAttribute("Mode",mode); m:SetAttribute("Salvage",restored and 0 or math.max(1,math.floor(cost*.35)))
     m:SetAttribute("ColorIndex",colorIndex); m:SetAttribute("BrushSize",size)
     local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped,p.rebirths,s.passes)*setting("creationDurationMultiplier",1,.5,2)
@@ -234,7 +234,7 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
         local h=mode==1 and .09 or mode==2 and width*2 or mode==5 and width or mode==6 and .42 or .65
         if mode==1 then a+=Vector3.new(0,.085,0); b+=Vector3.new(0,.085,0)
         elseif mode==3 then a+=Vector3.new(0,math.min(run*.23,12)+.4,0); b+=Vector3.new(0,math.min((run+distance)*.23,12)+.4,0)
-        elseif mode==4 then a=Vector3.new(a.X,points[1].Y+.4,a.Z); b=Vector3.new(b.X,points[1].Y+.4,b.Z)
+        elseif mode==4 then a=Vector3.new(a.X,points[1].Y-.1,a.Z); b=Vector3.new(b.X,points[1].Y-.1,b.Z)
         elseif mode==5 then a+=Vector3.new(0,.4,0); b+=Vector3.new(0,.4,0)
         else a+=Vector3.new(0,.28,0); b+=Vector3.new(0,.28,0) end
         if (b-a).Magnitude>.05 then
@@ -249,7 +249,7 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
     if p.diluentUses>0 then p.diluentUses-=1 end
     local warning=Instance.new("BillboardGui")
     warning.Name="ExpiryWarning"; warning.Size=UDim2.fromOffset(100,30); warning.StudsOffset=Vector3.new(0,3,0)
-    warning.AlwaysOnTop=true; warning.MaxDistance=55; warning.Enabled=false; warning.Parent=m.PrimaryPart
+    warning.AlwaysOnTop=false; warning.MaxDistance=19; warning.Enabled=false; warning.Parent=m.PrimaryPart
     local label=Instance.new("TextLabel",warning)
     label.Size=UDim2.fromScale(1,1); label.BackgroundTransparency=.2; label.BackgroundColor3=Color3.fromRGB(40,32,55)
     label.TextColor3=Color3.fromRGB(255,204,100); label.Font=Enum.Font.GothamBold; label.TextScaled=true
@@ -283,22 +283,22 @@ local function draw(player,payload,restored)
     local mode,color,size,points=payload.mode,payload.color,payload.size,payload.points
     if not validIndex(mode,#Catalog.Modes) or not allowedColor(p,s,color) or not validIndex(size,#Catalog.Sizes) or type(points)~="table" or #points<2 or #points>25 then return end
     if countStars(p)<Catalog.Modes[mode].stars then message(player,"Colete mais estrelas para liberar esta ferramenta."); return end
-    local total=0; local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={world.Islands,creations}; params.RespectCanCollide=true
+    local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={world.Islands,creations}; params.RespectCanCollide=true
     for i=1,#points do
         local v=points[i]
         if not isVector(v) or (v-root.Position).Magnitude>76 or math.abs(v.X)>190 or v.Z>85 or v.Z< -1850 or v.Y< -1 or v.Y>235 or (v-Vector3.new(0,0,11)).Magnitude<8 then return end
-        if i>1 then local d=(v-points[i-1]).Magnitude; if d<.4 or d>14 then return end; total+=d end
-        if mode~=4 or i==1 then
+        if i>1 then local d=(v-points[i-1]).Magnitude; if d<.05 or d>14 then return end end
+        if not Catalog.FreeSpan(mode) or i==1 then
             local hit=workspace:Raycast(v+Vector3.new(0,3,0),Vector3.new(0,-7,0),params)
             if not hit or math.abs(hit.Position.Y-v.Y)>3.5 then return end
         elseif math.abs(v.Y-points[1].Y)>1.5 then return end
     end
-    if total>110 then return end
-    local baseCost=total*.6*Catalog.Modes[mode].cost*size
-    if p.diluentUses>0 then baseCost*=1-Catalog.Consumables.Diluent.discount end
-    local cost=math.ceil(math.max(4,baseCost))
-    if s.ink<cost then message(player,"Tinta insuficiente. Aguarde a recarga."); return end
-    build(player,mode,color,size,points,cost,restored)
+    local affordable,cost,clipped=Catalog.ClipStroke(points,mode,size,s.ink,p.diluentUses>0)
+    if cost==0 then message(player,"Aguarde pelo menos 4 pigmentos para criar."); return end
+    if restored and clipped then message(player,"O projeto salvo precisa de mais pigmento."); return end
+    if build(player,mode,color,size,affordable,cost,restored) and clipped then
+        message(player,"Traço criado até o limite disponível.")
+    end
 end
 local function refreshPass(player,pass)
     local state=runtime[player]

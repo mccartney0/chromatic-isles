@@ -1,9 +1,9 @@
 local C = {}
 C.Modes = {
     {name="Tinta", description="Colora superfícies", stars=0, cost=1},
-    {name="Estrutura", description="Cria muros sólidos", stars=0, cost=2},
-    {name="Rampa", description="Constrói caminhos inclinados", stars=1, cost=3},
-    {name="Ponte", description="Liga ilhas e plataformas", stars=3, cost=3},
+    {name="Estrutura", description="Cria muros sólidos e pode continuar sobre o vazio", stars=0, cost=2},
+    {name="Rampa", description="Arraste da borda para subir a outro patamar", stars=0, cost=3},
+    {name="Ponte", description="Arraste da borda sobre o vazio", stars=0, cost=3},
     {name="Escultura", description="Cria blocos com física", stars=5, cost=4},
     {name="Impulso", description="Cria trampolins mágicos", stars=8, cost=4},
 }
@@ -97,6 +97,38 @@ function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths,passes)
     return base+C.Stats(xp,brushIndex,equipped,rebirths,passes).durationBonus
 end
 C.Sizes = {1.3,2.3,3.5}
+function C.FreeSpan(mode)
+    return mode==2 or mode==3 or mode==4
+end
+function C.StrokeWidth(mode,size)
+    return (mode==3 or mode==4) and math.max(3,C.Sizes[size]) or C.Sizes[size]
+end
+function C.ClipStroke(points,mode,size,ink,diluted)
+    local budget=math.floor(math.max(0,ink))
+    if budget<4 or #points<2 then return {},0,false end
+    local rate=.6*C.Modes[mode].cost*size*(diluted and (1-C.Consumables.Diluent.discount) or 1)
+    local limit=math.min(110,budget/rate)
+    local result={points[1]}
+    local length=0
+    local clipped=false
+    for i=2,#points do
+        local a,b=points[i-1],points[i]
+        local distance=(b-a).Magnitude
+        if length+distance>limit then
+            local remaining=limit-length
+            if remaining>=.05 then
+                table.insert(result,a+(b-a)*(remaining/distance))
+                length+=remaining
+            end
+            clipped=true
+            break
+        end
+        table.insert(result,b)
+        length+=distance
+    end
+    if length<.4 then return {},0,clipped end
+    return result,math.min(budget,math.ceil(math.max(4,length*rate-1e-6))),clipped
+end
 C.Missions = {
     {name="Primeiro traço", metric="strokes", target=1, reward=75, xp=30},
     {name="Ilhas coloridas", metric="strokes", target=6, reward=160, xp=70},

@@ -20,7 +20,7 @@ local function make(parent,name,pos,size,color,material,collide)
 end
 local function label(part,text,color,maxDistance)
     local gui=Instance.new("BillboardGui",part); gui.Size=UDim2.fromOffset(150,40); gui.StudsOffset=Vector3.new(0,2,0)
-    gui.MaxDistance=maxDistance or 75; gui.AlwaysOnTop=true
+    gui.MaxDistance=20; gui.AlwaysOnTop=false; gui.Enabled=false
     local l=Instance.new("TextLabel",gui); l.Name="Label"; l.Size=UDim2.fromScale(1,1); l.Text=text; l.TextScaled=true
     l.TextColor3=color; l.Font=Enum.Font.GothamBold; l.BackgroundColor3=Color3.fromRGB(31,41,61); l.BackgroundTransparency=.15
     local corner=Instance.new("UICorner",l); corner.CornerRadius=UDim.new(0,8)

@@ -65,7 +65,7 @@ local function refresh()
     if player:GetAttribute("TrialActive") then
         ui.Hint.Text=string.format("CIRCUITO  %ds  •  %d/%d",player:GetAttribute("TrialRemaining") or 0,player:GetAttribute("TrialProgress") or 0,player:GetAttribute("TrialTotal") or 0)
         ui.Hint.TextColor3=Color3.fromRGB(146,237,255)
-    else
+    elseif not points then
         local buffs=player:GetAttribute("FixerReady") and " • Fixador pronto" or ""
         local uses=player:GetAttribute("DiluentUses") or 0
         if uses>0 then buffs..=" • Diluente "..uses end
@@ -211,20 +211,76 @@ end
 panel.Close.Activated:Connect(function() current=nil; panel.Visible=false end)
 for _,b in ui.Navigation:GetChildren() do if b:IsA("TextButton") then b.Activated:Connect(function() if panel.Visible and current==b.Text then panel.Visible=false; current=nil else open(b.Text) end end) end end
 local function ray(screenPos)
-    local camera=workspace.CurrentCamera; local cast=camera:ViewportPointToRay(screenPos.X,screenPos.Y)
-    local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Exclude; params.FilterDescendantsInstances={player.Character,preview}; params.RespectCanCollide=false
-    local hit=workspace:Raycast(cast.Origin,cast.Direction*200,params)
-    if mode==4 and points then local y=points[1].Y; if math.abs(cast.Direction.Y)>.01 then local t=(y-cast.Origin.Y)/cast.Direction.Y; if t>0 then return cast.Origin+cast.Direction*t,hit end end end
-    if hit and (hit.Instance:IsDescendantOf(world.Islands) or hit.Instance:IsDescendantOf(world.Creations)) then return hit.Position,hit end
-    return nil,hit
-end
-local function addPoint(pos)
-    local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if not root or (pos-root.Position).Magnitude>75 or #points>=25 then return end
-    local last=points[#points]; if last then
-        local len=(pos-last).Magnitude; if len<1.5 or len>14 then return end
-        local p=Instance.new("Part"); p.Name="Preview"; p.Size=Vector3.new(C.Sizes[size],.12,len+.5); p.CFrame=CFrame.lookAt((last+pos)/2+Vector3.new(0,.16,0),(last+pos)/2+Vector3.new(0,.16,0)+(pos-last)); p.Color=C.Colors[color].color; p.Transparency=.24; p.Material=Enum.Material.Neon; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Anchored=true; p.Parent=preview
+    local camera=workspace.CurrentCamera; local cast=camera:ScreenPointToRay(screenPos.X,screenPos.Y)
+    local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances={world.Islands,world.Creations}; params.RespectCanCollide=not erase
+    local hit=workspace:Raycast(cast.Origin,cast.Direction*240,params)
+    if C.FreeSpan(mode) and points and #points>0 then
+        local y=points[1].Y
+        if hit and hit.Normal.Y>.3 and math.abs(hit.Position.Y-y)<15 then
+            return Vector3.new(hit.Position.X,y,hit.Position.Z),hit
+        end
+        if math.abs(cast.Direction.Y)>.01 then
+            local t=(y-cast.Origin.Y)/cast.Direction.Y
+            if t>0 then return cast.Origin+cast.Direction*t,hit end
+        end
+        return nil,hit
     end
-    table.insert(points,pos)
+    return hit and hit.Position,hit
+end
+local function drawPreview()
+    clearPreview()
+    local affordable,cost,clipped=C.ClipStroke(points,mode,size,player:GetAttribute("Ink") or 0,(player:GetAttribute("DiluentUses") or 0)>0)
+    local width=C.StrokeWidth(mode,size)
+    local run=0
+    for i=2,#affordable do
+        local a,b=affordable[i-1],affordable[i]
+        local length=(b-a).Magnitude
+        if mode==3 then
+            a+=Vector3.new(0,math.min(run*.23,12)+.4,0)
+            b+=Vector3.new(0,math.min((run+length)*.23,12)+.4,0)
+        elseif mode==4 then
+            a+=Vector3.new(0,.23,0); b+=Vector3.new(0,.23,0)
+        else
+            a+=Vector3.new(0,.25,0); b+=Vector3.new(0,.25,0)
+        end
+        local part=Instance.new("Part"); part.Name="Preview"
+        part.Size=Vector3.new(width,.15,(b-a).Magnitude+width*.55)
+        part.CFrame=CFrame.lookAt((a+b)/2,(a+b)/2+(b-a))
+        part.Color=C.Colors[color].color; part.Transparency=.25; part.Material=Enum.Material.Neon
+        part.CanCollide=false; part.CanQuery=false; part.CanTouch=false; part.Anchored=true; part.Parent=preview
+        run+=length
+    end
+    if cost>0 then
+        ui.Hint.Text=string.format("PIGMENTO DO TRAÇO  %d%s",cost,clipped and " • limite atingido" or "")
+    end
+end
+local function addPoint(pos,final)
+    local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if not root or #points>=25 then return end
+    local delta=pos-root.Position
+    if delta.Magnitude>75 then
+        if not C.FreeSpan(mode) or #points==0 then return end
+        local y=points[1].Y
+        local horizontal=Vector3.new(delta.X,0,delta.Z)
+        local radius=math.sqrt(math.max(0,75^2-(root.Position.Y-y)^2))
+        pos=Vector3.new(root.Position.X,y,root.Position.Z)+horizontal.Unit*radius
+    end
+    local last=points[#points]
+    if not last then table.insert(points,pos); return end
+    local distance=(pos-last).Magnitude
+    if distance<(final and .4 or 4) then return end
+    if not C.FreeSpan(mode) and distance>14 then return end
+    if not C.FreeSpan(mode) then
+        table.insert(points,pos)
+        drawPreview()
+        return
+    end
+    local count=math.min(25-#points,math.max(1,math.ceil(distance/5)))
+    for index=1,count do
+        table.insert(points,last:Lerp(pos,math.min(1,index*5/distance)))
+    end
+    drawPreview()
 end
 local activeInput=nil
 UserInputService.InputBegan:Connect(function(input,processed)
@@ -244,7 +300,9 @@ UserInputService.InputChanged:Connect(function(input)
 end)
 UserInputService.InputEnded:Connect(function(input)
     if input~=activeInput or not points then return end
-    local final=points; activeInput=nil; stopStroke()
+    local position=ray(Vector2.new(input.Position.X,input.Position.Y))
+    if position then addPoint(position,true) end
+    local final=points; activeInput=nil; stopStroke(); refresh()
     if #final==1 then local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if root then table.insert(final,final[1]+root.CFrame.LookVector*1.6*Vector3.new(1,0,1)) end end
     if #final>=2 then send("draw",{mode=mode,color=color,size=size,points=final}) end
 end)
@@ -254,11 +312,11 @@ local function updatePickupVisuals()
         for _,node in group:GetChildren() do
             local hidden=(profile.pickupTimes[node.Name] or 0)>now
             node.LocalTransparencyModifier=hidden and 1 or 0
-            local gui=node:FindFirstChildOfClass("BillboardGui"); if gui then gui.Enabled=not hidden end
+            local gui=node:FindFirstChildOfClass("BillboardGui"); if gui then gui.Enabled=false end
         end
     end
 end
-local function hideStars() for _,s in world.Stars:GetChildren() do local found=profile.stars[tostring(s:GetAttribute("StarId") or tonumber(s.Name:match("%d+$")))]; s.LocalTransparencyModifier=found and 1 or 0; local g=s:FindFirstChildOfClass("BillboardGui"); if g then g.Enabled=not found end; local l=s:FindFirstChildOfClass("PointLight"); if l then l.Enabled=not found end end end
+local function hideStars() for _,s in world.Stars:GetChildren() do local found=profile.stars[tostring(s:GetAttribute("StarId") or tonumber(s.Name:match("%d+$")))]; s.LocalTransparencyModifier=found and 1 or 0; local g=s:FindFirstChildOfClass("BillboardGui"); if g then g.Enabled=false end; local l=s:FindFirstChildOfClass("PointLight"); if l then l.Enabled=not found end end end
 event.OnClientEvent:Connect(function(kind,a,b)
     if kind=="Profile" then profile=a; refresh(); hideStars(); updatePickupVisuals(); if current then open(current) end
     elseif kind=="Toast" then toast(a)
@@ -293,5 +351,37 @@ local function layout()
     ui.Navigation.AnchorPoint=Vector2.zero; ui.Navigation.Position=UDim2.fromOffset(14,18+126*scale)
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout); layout()
-task.spawn(function() while task.wait(1) do updatePickupVisuals() end end)
+local function updateWorldLabels()
+    local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local stage=player:GetAttribute("ActiveStage") or 1
+    local nearest,nearestDistance=nil,16
+    for _,groupName in {"StageMarkers","AltitudeGoals","AltitudeDecor","ChallengeGates","RebirthWorlds"} do
+        local group=world:FindFirstChild(groupName)
+        if group then
+            for _,part in group:GetChildren() do
+                local gui=part:FindFirstChildOfClass("BillboardGui")
+                if gui and part:IsA("BasePart") then
+                    gui.Enabled=false
+                    local distance=(part.Position-root.Position).Magnitude
+                    if distance<nearestDistance then nearest,nearestDistance=gui,distance end
+                end
+            end
+        end
+    end
+    if nearest then nearest.Enabled=true end
+    local trials=world:FindFirstChild("WorldTrials")
+    if trials then
+        for _,group in trials:GetChildren() do
+            for _,part in group:GetChildren() do
+                local gui=part:FindFirstChildOfClass("BillboardGui")
+                if gui then
+                    gui.Enabled=tonumber(group.Name)==stage and player:GetAttribute("TrialActive")==true
+                        and tonumber(part.Name)==(player:GetAttribute("TrialProgress") or 0)+1
+                end
+            end
+        end
+    end
+end
+task.spawn(function() while task.wait(.5) do updatePickupVisuals(); updateWorldLabels() end end)
 refresh(); send("sync"); task.delay(2,function() send("sync") end)

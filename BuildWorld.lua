@@ -42,7 +42,7 @@ end
 local function star(id,pos)
     local p=part(stars,"Star_"..id,V(2.4,2.4,2.4),pos,C(255,207,74),Enum.Material.Neon,false); p.Orientation=V(45,45,45); p:SetAttribute("StarId",id)
     local light=Instance.new("PointLight",p); light.Color=p.Color; light.Range=12; light.Brightness=.7
-    local b=Instance.new("BillboardGui",p); b.Size=UDim2.fromOffset(70,31); b.StudsOffset=V(0,2.8,0); b.MaxDistance=70; b.AlwaysOnTop=true
+    local b=Instance.new("BillboardGui",p); b.Size=UDim2.fromOffset(70,31); b.StudsOffset=V(0,2.8,0); b.MaxDistance=0; b.AlwaysOnTop=false; b.Enabled=false
     local t=Instance.new("TextLabel",b); t.Size=UDim2.fromScale(1,1); t.BackgroundTransparency=1; t.Text="ESTRELA"; t.TextColor3=C(255,230,131); t.TextStrokeTransparency=.45; t.Font=Enum.Font.GothamBold; t.TextScaled=true
     return p
 end

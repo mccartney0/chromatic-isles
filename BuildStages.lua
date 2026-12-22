@@ -23,8 +23,9 @@ for i,stage in Catalog.Stages do
         local gui=Instance.new("BillboardGui",marker)
         gui.Size=UDim2.fromOffset(136,45)
         gui.StudsOffset=Vector3.new(0,2.2,0)
-        gui.MaxDistance=75
-        gui.AlwaysOnTop=true
+        gui.MaxDistance=20
+        gui.AlwaysOnTop=false
+        gui.Enabled=false
         local label=Instance.new("TextLabel",gui)
         label.Name="Label"
         label.Size=UDim2.fromScale(1,1)
