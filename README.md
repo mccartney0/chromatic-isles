@@ -18,7 +18,7 @@ Sandbox multiplayer de pintura e construção 3D no Roblox. Desenvolvido para a 
 
 - Pintura, estruturas, rampas, pontes, esculturas físicas e trampolins.
 - Revisão 39: desenho espacial por arraste, com modo automático e modo 3D Livre. Teste no Studio validou traços com curvas no chão, curvas e segmentos verticais suspensos, clique sem criação, ponte automática, limite de pigmento e recriação espacial na galeria.
-- 24 fases progressivas cooperativas, 89 estrelas e 137 marcas, missões, XP, níveis, tintas, pincéis, moedas e galeria pessoal.
+- 24 fases progressivas cooperativas, 89 estrelas e 142 marcas, missões, XP, níveis, tintas, pincéis, moedas e galeria pessoal.
 - Criações replicadas no servidor com controle de propriedade e limites de tamanho, distância e quantidade.
 - Reciclagem de criações, salvamento de perfis e processamento de pagamentos com reconciliação de recibos.
 
@@ -39,7 +39,7 @@ O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galer
 
 ## Viagens entre mundos e expansão
 
-O jogador usa a opção Mundos no menu Fases ou interage com um dos nove portais físicos. A viagem ocorre no mesmo servidor, com pré-carregamento da região de destino, checkpoint e validação da fase e do renascimento exigidos. As três novas regiões incluem seis fases, 24 estrelas, 42 marcas, 21 obstáculos adicionais e seis circuitos. As ilhas têm geometria nativa leve, streaming atômico e iluminação regional.
+O jogador usa a opção Mundos no menu Fases ou interage com um dos nove portais físicos. A viagem ocorre no mesmo servidor, com pré-carregamento da região de destino, checkpoint e validação da fase e do renascimento exigidos. As três novas regiões incluem seis fases, 24 estrelas, 47 marcas, 21 obstáculos adicionais e seis circuitos. As ilhas têm geometria nativa leve, streaming atômico e iluminação regional.
 
 | Mundo | Fases | Renascimento | Mecânicas |
 |---|---|---:|---|
@@ -48,6 +48,19 @@ O jogador usa a opção Mundos no menu Fases ou interage com um dos nove portais
 | Relógio Astral | 23–24 | 8 | Circuito obrigatório para concluir a fase e anomalias que descontam oito segundos. |
 
 O gerador `BuildExpansionWorlds.lua` monta as ilhas e portais. `BuildChallenges.lua` gera os circuitos, pickups e armadilhas. As receitas usam materiais e cores iniciais acessíveis ao jogador e os pontos de construção ficam sobre superfícies reais.
+
+## Travessias com ferramentas combinadas
+
+As fases 19–24 usam as seguintes combinações de ferramentas. Rampas têm marca B no terraço elevado, plataformas de impulso lançam o jogador a ilhas entre 10 e 11 studs acima, e uma estrutura média serve de degrau para saltar ao santuário elevado da fase 21. A estrela final e o núcleo das fases com patamares extras ficam na ilha elevada.
+
+| Fase | Ferramentas exigidas |
+|---|---|
+| 19 | Tinta, ponte, impulso |
+| 20 | Tinta, rampa, ponte, estrutura |
+| 21 | Tinta, ponte, escultura, estrutura |
+| 22 | Tinta, rampa, ponte, escultura, estrutura, impulso |
+| 23 | Tinta, ponte, estrutura, impulso |
+| 24 | Todas as seis ferramentas |
 
 ## Fases de altitude
 
@@ -96,7 +109,7 @@ As fases 19 a 24 têm núcleos individuais na última ilha. O jogador pode explo
 | 23 | 750 | 27 | 160s | 610 |
 | 24 | 980 | 34 | 195s | 800 |
 
-As pontes das fases 20–21 exigem pincel M/G e as fases 22–24 exigem G. As larguras dos tamanhos P/M/G são 3,5, 4,6 e 5,7 studs. O gerador `BuildPowerCores.lua` cria os seis núcleos. No Ateliê e em Melhorias, a interface mostra o poder atual e os requisitos da próxima prova.
+As pontes e rampas das fases 20–21 exigem pincel M/G e as fases 22–24 exigem G. Os novos degraus e trampolins exigem pincel M/G. As larguras dos tamanhos P/M/G são 3,5, 4,6 e 5,7 studs. O gerador `BuildPowerCores.lua` cria os seis núcleos. No Ateliê e em Melhorias, a interface mostra o poder atual e os requisitos da próxima prova.
 
 As novas três famílias de equipamentos são desbloqueadas nos renascimentos 6–8. A tabela mostra o preço em estrelas e o atributo próprio de cada item.
 
@@ -133,6 +146,8 @@ Três tintas avançadas complementam a progressão: Fulgor Lumina (22.000 moedas
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Revisão 50 salva. As 94 amostras de raycast dos pontos A/B nas fases avançadas e o piso dos seis núcleos foram aprovados. Testes individuais com entrada de teclado atravessaram uma rampa na fase 20 (chegada a Y 102), um trampolim na fase 19 (chegada a Y 90) e um degrau sólido com dois saltos na fase 21 (chegada a Y 110). A fase 24 exige os seis tipos de construção; o mapa tem 142 marcas, 89 estrelas e seis núcleos.
 
 - Revisão 49 salva. Testes individuais confirmaram que uma combinação de itens adquiríveis com estrelas e moedas alcança cada um dos seis requisitos sem passes, bloqueio por poder insuficiente, compra repetida sem débito, bloqueio de pincel por renascimento, carga consumida pelo núcleo e progressão 19→20 e 24→25. A fase 24 rejeitou ponte média e aceitou ponte grande. O pincel Cronos equipado aumentou a dimensão física no avatar. O menu mostra os requisitos e os novos equipamentos.
 

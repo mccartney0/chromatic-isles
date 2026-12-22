@@ -423,6 +423,52 @@ expansionStage("Engrenagens Suspensas","Relógio Astral",8,Vector3.new(0,130,-35
 expansionStage("Coração do Tempo","Relógio Astral",8,Vector3.new(0,150,-3900),
     {Vector3.new(-78,0,-12),Vector3.new(-25,10,20),Vector3.new(28,18,-18),Vector3.new(78,28,16)},
     "Abra o portão temporal, conecte as ilhas e complete o circuito final sob pressão.",86,true,{[1]=3,[3]=2,[4]=4},true)
+-- Challenge specializations preserve existing objective indices and add new ones at the end.
+local function useRamps(stageIndex,connections)
+    local stage=C.Stages[stageIndex]
+    local connection=0
+    for j,mode in stage.targetModes do
+        if mode==4 then
+            connection+=1
+            if connections[connection] then
+                local recipe=stage.recipes[j]
+                local start=stage.targets[j]
+                recipe.displayGoal=recipe.goal
+                recipe.goal=Vector3.new(recipe.goal.X,start.Y,recipe.goal.Z)
+                recipe.minLength=math.floor((recipe.goal-start).Magnitude*.85)
+                recipe.label="Rampa até o terraço elevado"
+                stage.targetModes[j]=3
+            end
+        end
+    end
+end
+local function elevatedChallenge(stageIndex,mode,height)
+    local stage=C.Stages[stageIndex]
+    local lower=stage.route[#stage.route]
+    local pos=lower.pos
+    local lastStar=lower.star;lower.star=nil
+    local upper={pos=pos+Vector3.new(6,height,25),size=Vector3.new(24,2,24),star=lastStar,arrivalMode=mode}
+    table.insert(stage.route,upper)
+    local a=pos+Vector3.new(6,0,6)
+    local b=pos+Vector3.new(6,0,13)
+    table.insert(stage.targets,a)
+    table.insert(stage.targetModes,mode)
+    table.insert(stage.recipes,{goal=b,minLength=6,minSize=2,label=mode==6 and "Faça o trampolim para alcançar a estrela elevada" or "Crie um degrau sólido para saltar ao patamar"})
+end
+useRamps(20,{[1]=true,[2]=true})
+useRamps(22,{[2]=true})
+useRamps(24,{[1]=true,[3]=true})
+elevatedChallenge(19,6,10)
+elevatedChallenge(21,2,10)
+elevatedChallenge(22,6,10)
+elevatedChallenge(23,6,11)
+elevatedChallenge(24,6,11)
+C.Stages[19].description="Pinte os selos, use pontes entre as raízes e um impulso para alcançar a estrela elevada."
+C.Stages[20].description="Construa rampas para subir à copa, uma estrutura de apoio e uma ponte no último vão."
+C.Stages[21].description="Abra o portal com uma escultura, atravesse os raios e crie um degrau sólido para alcançar a estrela."
+C.Stages[22].description="Combine contrapeso, estrutura, rampa, pontes largas e impulso para alcançar a ilha suspensa."
+C.Stages[23].description="Construa a passagem, use estruturas e impulso e complete o circuito que termina no patamar elevado."
+C.Stages[24].description="Domine todas as seis ferramentas: tinta, estrutura, rampa, ponte, escultura e impulso, antes do circuito final."
 -- Cores e equipamentos diferentes podem satisfazer a mesma prova.
 local powerRequirements={
     {capacity=300,regen=13.5,paint=75,charge=240},
@@ -437,7 +483,7 @@ for i,power in powerRequirements do
     -- A long, thick bridge uses substantially more pigment in the advanced worlds.
     if i>=2 then
         for j,recipe in stage.recipes do
-            if stage.targetModes[j]==4 then
+            if stage.targetModes[j]==4 or stage.targetModes[j]==3 then
                 recipe.minSize=i>=4 and 3 or 2
                 recipe.label=recipe.label..(recipe.minSize==3 and " • pincel G" or " • pincel M/G")
             end

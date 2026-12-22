@@ -79,7 +79,7 @@ local function island(parent,index,platform,theme,region)
         end
     end
     local checkpoint=disc(model,"Checkpoint",pos+Vector3.new(0,.12,0),Color3.fromRGB(113,233,173),2.8)
-    sign(checkpoint,"CHECKPOINT "..index,Color3.fromRGB(197,255,209))
+    sign(checkpoint,platform.arrivalMode and ("CHEGADA • "..C.Modes[platform.arrivalMode].name) or ("CHECKPOINT "..index),Color3.fromRGB(197,255,209))
     model.Parent=parent
 end
 for i=19,#C.Stages do
@@ -87,12 +87,14 @@ for i=19,#C.Stages do
     local stageFolder=Instance.new("Folder");stageFolder.Name="Stage_"..i;stageFolder.Parent=islands
     for j,platform in stage.route do
         island(stageFolder,j,platform,theme,stage.rebirth)
-        local key="Star_"..platform.star
-        removeChild(world.Stars,key)
-        local star=world.Stars.Star_1:Clone()
-        star.Name=key;star.Position=platform.pos+Vector3.new(0,2,4)
-        star:SetAttribute("StarId",platform.star);star:SetAttribute("RequiredStage",i);star:SetAttribute("RequiredRebirth",stage.rebirth)
-        star.Parent=world.Stars
+        if platform.star then
+            local key="Star_"..platform.star
+            removeChild(world.Stars,key)
+            local star=world.Stars.Star_1:Clone()
+            star.Name=key;star.Position=platform.pos+Vector3.new(0,2,4)
+            star:SetAttribute("StarId",platform.star);star:SetAttribute("RequiredStage",i);star:SetAttribute("RequiredRebirth",stage.rebirth)
+            star.Parent=world.Stars
+        end
     end
     for j,recipe in stage.recipes do
         local key="Stage_"..i.."_"..j
@@ -101,7 +103,7 @@ for i=19,#C.Stages do
         local tint=recipe.color and C.Colors[recipe.color].color or Color3.fromRGB(255,190,81)
         local a=disc(world.StageMarkers,key,target+Vector3.new(0,.13,0),tint,3.3)
         sign(a,"A • "..(recipe.color and C.Colors[recipe.color].name or C.Modes[stage.targetModes[j]].name)..(recipe.minSize and (recipe.minSize==3 and " G" or " M/G") or ""),tint:Lerp(Color3.new(1,1,1),.4))
-        local b=disc(goals,key.."_B",recipe.goal+Vector3.new(0,.15,0),recipe.color and tint or Color3.fromRGB(98,204,255),2.8)
+        local b=disc(goals,key.."_B",(recipe.displayGoal or recipe.goal)+Vector3.new(0,.15,0),recipe.color and tint or Color3.fromRGB(98,204,255),2.8)
         sign(b,"B • DESTINO",Color3.fromRGB(185,244,255))
         if recipe.weight then
             local gate=part(gates,key,recipe.gatePosition,recipe.gateSize,Color3.fromRGB(237,116,120),Enum.Material.Glass,true)

@@ -388,7 +388,7 @@ local function open(name)
                 end
                 if stage.recipes then
                     for j,recipe in stage.recipes do
-                        row(C.Modes[C.TargetMode(stage,j)].name.." "..j.." • "..recipe.label,string.format("Ligue A a B • traço mínimo %dm%s",recipe.minLength,(recipe.minSize and (recipe.minSize==3 and " • pincel G" or " • pincel M/G") or "")..(recipe.color and (" • tinta "..C.Colors[recipe.color].name) or "")),nil,world:GetAttribute("Stage_"..i.."_"..j) and lime or muted)
+                        row(C.Modes[C.TargetMode(stage,j)].name.." "..j.." • "..recipe.label,string.format("%s • traço mínimo %dm%s",recipe.displayGoal and "Arraste A até o patamar B" or "Ligue A a B",recipe.minLength,(recipe.minSize and (recipe.minSize==3 and " • pincel G" or " • pincel M/G") or "")..(recipe.color and (" • tinta "..C.Colors[recipe.color].name) or "")),nil,world:GetAttribute("Stage_"..i.."_"..j) and lime or muted)
                     end
                 end
             end
