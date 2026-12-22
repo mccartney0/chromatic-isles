@@ -199,9 +199,9 @@ end
 local function segment(parent,a,b,width,height,color,mode,material)
     local d=b-a; local p=Instance.new("Part"); p.Name="StrokeSegment"; p.Size=Vector3.new(width,height,d.Magnitude+width*.65)
     local mid=(a+b)/2
-    if mode==2 or mode==5 then mid+=Vector3.new(0,height/2,0) end
     p.CFrame=CFrame.lookAt(mid,mid+d); p.Color=color; p.Material=material or Enum.Material.SmoothPlastic
-    p.Anchored=true; p.CanCollide=mode~=1; p.CanTouch=mode==6; p.CanQuery=true; p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth; p.Parent=parent
+    p.Anchored=true; p.CanCollide=mode~=1; p.CanTouch=mode==6; p.CanQuery=true
+    p.CastShadow=mode~=1 and mode~=6; p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth; p.Parent=parent
     return p
 end
 local bounceCooldown=setmetatable({}, {__mode="k"})
@@ -220,28 +220,20 @@ local function bounce(character,part)
     if player then event:FireClient(player,"Bounce",part) end
 end
 local function build(player,mode,colorIndex,size,points,cost,restored)
-    local p,s=Profiles.Data[player],runtime[player]; local width=Catalog.StrokeWidth(mode,size); local color=Catalog.Colors[colorIndex].color
+    local p,s=Profiles.Data[player],runtime[player]; local color=Catalog.Colors[colorIndex].color
     local m=Instance.new("Model"); m.Name="Creation_"..HttpService:GenerateGUID(false); m:SetAttribute("Owner",player.UserId); m:SetAttribute("Mode",mode); m:SetAttribute("Salvage",restored and 0 or math.max(1,math.floor(cost*.35)))
     m:SetAttribute("ColorIndex",colorIndex); m:SetAttribute("BrushSize",size)
     local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped,p.rebirths,s.passes)*setting("creationDurationMultiplier",1,.5,2)
     if p.fixerReady then duration+=Catalog.Consumables.Fixer.duration end
     m:SetAttribute("ExpiresAt",workspace:GetServerTimeNow()+duration)
     local segments={}; local material=Catalog.Colors[colorIndex].material
-    local total=0; for i=2,#points do total+=(points[i]-points[i-1]).Magnitude end
-    local run=0
-    for i=2,#points do
-        local a,b=points[i-1],points[i]; local distance=(b-a).Magnitude
-        local h=mode==1 and .09 or mode==2 and width*2 or mode==5 and width or mode==6 and .42 or .65
-        if mode==1 then a+=Vector3.new(0,.085,0); b+=Vector3.new(0,.085,0)
-        elseif mode==3 then a+=Vector3.new(0,math.min(run*.23,12)+.4,0); b+=Vector3.new(0,math.min((run+distance)*.23,12)+.4,0)
-        elseif mode==4 then a=Vector3.new(a.X,points[1].Y-.1,a.Z); b=Vector3.new(b.X,points[1].Y-.1,b.Z)
-        elseif mode==5 then a+=Vector3.new(0,.4,0); b+=Vector3.new(0,.4,0)
-        else a+=Vector3.new(0,.28,0); b+=Vector3.new(0,.28,0) end
+    local path,width,h=Catalog.GeometryPoints(points,mode,size)
+    for i=2,#path do
+        local a,b=path[i-1],path[i]
         if (b-a).Magnitude>.05 then
             local part=segment(m,a,b,width,h,color,mode,material); table.insert(segments,part)
             if mode==6 then part.Touched:Connect(function(hit) bounce(hit:FindFirstAncestorOfClass("Model"),part) end) end
         end
-        run+=distance
     end
     if #segments==0 then m:Destroy(); return false end
     m.PrimaryPart=segments[1]
@@ -281,17 +273,33 @@ local function draw(player,payload,restored)
     local p,s=Profiles.Data[player],runtime[player]; local root=characterRoot(player)
     if not p or not s or not root or type(payload)~="table" then return end
     local mode,color,size,points=payload.mode,payload.color,payload.size,payload.points
-    if not validIndex(mode,#Catalog.Modes) or not allowedColor(p,s,color) or not validIndex(size,#Catalog.Sizes) or type(points)~="table" or #points<2 or #points>25 then return end
+    local limits=Catalog.StrokeLimits
+    if not validIndex(mode,#Catalog.Modes) or not allowedColor(p,s,color) or not validIndex(size,#Catalog.Sizes) or type(points)~="table" or #points<2 or #points>limits.points then return end
     if countStars(p)<Catalog.Modes[mode].stars then message(player,"Colete mais estrelas para liberar esta ferramenta."); return end
     local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={world.Islands,creations}; params.RespectCanCollide=true
     for i=1,#points do
         local v=points[i]
-        if not isVector(v) or (v-root.Position).Magnitude>76 or math.abs(v.X)>190 or v.Z>85 or v.Z< -1850 or v.Y< -1 or v.Y>235 or (v-Vector3.new(0,0,11)).Magnitude<8 then return end
-        if i>1 then local d=(v-points[i-1]).Magnitude; if d<.05 or d>14 then return end end
+        if not isVector(v) or (v-root.Position).Magnitude>limits.reach+1 or math.abs(v.X)>190 or v.Z>85 or v.Z< -1850 or v.Y< -1 or v.Y>235 then return end
+        if i>1 then
+            local delta=v-points[i-1]
+            if delta.Magnitude<.05 or delta.Magnitude>limits.maxStep then return end
+            if mode==4 and math.abs(delta.Y)>Vector3.new(delta.X,0,delta.Z).Magnitude*limits.bridgeSlope+.06 then return end
+        end
         if not Catalog.FreeSpan(mode) or i==1 then
             local hit=workspace:Raycast(v+Vector3.new(0,3,0),Vector3.new(0,-7,0),params)
             if not hit or math.abs(hit.Position.Y-v.Y)>3.5 then return end
-        elseif math.abs(v.Y-points[1].Y)>1.5 then return end
+        elseif mode~=4 and math.abs(v.Y-points[1].Y)>1.5 then return end
+    end
+    if mode==4 and payload.auto==true and not restored then
+        local first,ending=points[1],points[#points]
+        local islandParams=RaycastParams.new();islandParams.FilterType=Enum.RaycastFilterType.Include
+        islandParams.FilterDescendantsInstances={world.Islands};islandParams.RespectCanCollide=true
+        local landing=workspace:Raycast(ending+Vector3.new(0,36,0),Vector3.new(0,-76,0),islandParams)
+        if landing and landing.Instance:GetAttribute("PaintSurface") and math.abs(landing.Position.Y-first.Y)<=35 then
+            local target=Catalog.SnapLanding(first,ending,landing.Instance)
+            local adjusted=Catalog.AutoBridgePath(first,target,landing.Position.Y)
+            if #adjusted>=2 and (adjusted[#adjusted]-root.Position).Magnitude<=limits.reach+1 then points=adjusted end
+        end
     end
     local affordable,cost,clipped=Catalog.ClipStroke(points,mode,size,s.ink,p.diluentUses>0)
     if cost==0 then message(player,"Aguarde pelo menos 4 pigmentos para criar."); return end
@@ -345,7 +353,17 @@ task.spawn(function() while task.wait(.25) do
                 removeModel(s,m); removed=true
             elseif remaining<=8 then
                 local warning=m.PrimaryPart:FindFirstChild("ExpiryWarning")
-                if warning then warning.Enabled=true; warning.TextLabel.Text="Some em "..math.ceil(remaining).."s" end
+                if not m:GetAttribute("Fading") then
+                    m:SetAttribute("Fading",true)
+                    for _,part in m:GetChildren() do
+                        if part:IsA("BasePart") then part.Transparency=math.max(part.Transparency,.22) end
+                    end
+                end
+                if warning then
+                    warning.Enabled=true
+                    local text=math.ceil(remaining).."s"
+                    if warning.TextLabel.Text~=text then warning.TextLabel.Text=text end
+                end
             end
         end
         if removed then player:SetAttribute("Creations",#s.models) end

@@ -1,6 +1,6 @@
 local C = {}
 C.Modes = {
-    {name="Tinta", description="Pinte o chão e complete marcas de cor", stars=0, cost=1},
+    {name="Tinta", description="Pinte o chão; ao arrastar sobre o abismo, crie uma ponte", stars=0, cost=1},
     {name="Estrutura", description="Construa muros e plataformas sólidas", stars=0, cost=2},
     {name="Rampa", description="Suba patamares desenhando a partir da borda", stars=0, cost=3},
     {name="Ponte", description="Atravesse vãos e conecte construções", stars=0, cost=3},
@@ -97,17 +97,86 @@ function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths,passes)
     return base+C.Stats(xp,brushIndex,equipped,rebirths,passes).durationBonus
 end
 C.Sizes = {1.3,2.3,3.5}
+C.StrokeLimits = {points=40,reach=120,length=150,maxStep=14,bridgeSlope=.65}
 function C.FreeSpan(mode)
     return mode==2 or mode==3 or mode==4
 end
 function C.StrokeWidth(mode,size)
-    return (mode==3 or mode==4) and math.max(3,C.Sizes[size]) or C.Sizes[size]
+    return (mode==3 or mode==4) and math.max(3.5,C.Sizes[size]) or C.Sizes[size]
+end
+function C.BridgePath(points,landingY)
+    if #points<2 then return points end
+    local lengths={0}
+    for i=2,#points do
+        local delta=points[i]-points[i-1]
+        lengths[i]=lengths[i-1]+Vector3.new(delta.X,0,delta.Z).Magnitude
+    end
+    local length=lengths[#points]
+    if length<.05 then return points end
+    local startY=points[1].Y
+    local rise=math.clamp((landingY or startY)-startY,-length*C.StrokeLimits.bridgeSlope,length*C.StrokeLimits.bridgeSlope)
+    local result={}
+    for i,v in points do
+        result[i]=Vector3.new(v.X,startY+rise*lengths[i]/length,v.Z)
+    end
+    return result
+end
+function C.SnapLanding(start,position,part)
+    if not part or not part:GetAttribute("PaintSurface") then return position end
+    local from=part.CFrame:PointToObjectSpace(start)
+    local to=part.CFrame:PointToObjectSpace(position)
+    local half=part.Size/2
+    if math.abs(from.X)<=half.X and math.abs(from.Z)<=half.Z then return position end
+    local entry=0
+    for _,axis in {"X","Z"} do
+        local delta=to[axis]-from[axis]
+        if math.abs(delta)>.01 then
+            local t1=(-half[axis]-from[axis])/delta
+            local t2=(half[axis]-from[axis])/delta
+            entry=math.max(entry,math.min(t1,t2))
+        end
+    end
+    local distance=Vector3.new(position.X-start.X,0,position.Z-start.Z).Magnitude
+    if distance<.1 or entry<0 or entry>1 then return position end
+    return start:Lerp(position,math.min(1,entry+1.6/distance))
+end
+function C.AutoBridgePath(first,destination,height)
+    local ending=Vector3.new(destination.X,first.Y,destination.Z)
+    local distance=(ending-first).Magnitude
+    if distance<.4 then return {first} end
+    local points={first}
+    local count=math.min(C.StrokeLimits.points-1,math.ceil(distance/5))
+    for i=1,count do points[i+1]=first:Lerp(ending,i/count) end
+    return C.BridgePath(points,height)
+end
+-- Keep the control points for recipes and cost, but render straight sections as one solid.
+function C.GeometryPoints(points,mode,size)
+    local width=C.StrokeWidth(mode,size)
+    local height=mode==1 and .09 or mode==2 and width*2 or mode==5 and width or mode==6 and .42 or .65
+    local path={}
+    local run=0
+    for i,v in points do
+        if i>1 then run+=(v-points[i-1]).Magnitude end
+        local offset=mode==1 and .085 or mode==2 and (.28+height/2) or mode==3 and (math.min(run*.23,12)+.4)
+            or mode==4 and -.1 or mode==5 and (.4+height/2) or .28
+        path[i]=v+Vector3.new(0,offset,0)
+    end
+    if mode==5 then return path,width,height end
+    local merged={path[1]}
+    for i=2,#path-1 do
+        local a,b=path[i]-merged[#merged],path[i+1]-path[i]
+        if a.Magnitude>.05 and b.Magnitude>.05 and a.Unit:Dot(b.Unit)<.9995 then
+            table.insert(merged,path[i])
+        end
+    end
+    if #path>1 then table.insert(merged,path[#path]) end
+    return merged,width,height
 end
 function C.ClipStroke(points,mode,size,ink,diluted)
     local budget=math.floor(math.max(0,ink))
     if budget<4 or #points<2 then return {},0,false end
     local rate=.6*C.Modes[mode].cost*size*(diluted and (1-C.Consumables.Diluent.discount) or 1)
-    local limit=math.min(110,budget/rate)
+    local limit=math.min(C.StrokeLimits.length,budget/rate)
     local result={points[1]}
     local length=0
     local clipped=false

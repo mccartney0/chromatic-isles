@@ -167,7 +167,19 @@ function Challenges.Start(runtime,profiles,sync,earnXP,rootFor,message,event)
         elapsed+=dt
         if elapsed<.10 then return end
         elapsed=0;local now=time()
-        for _,group in hazards do for _,h in group do animate(h,now) end end
+        local visibleStages={}
+        for player,state in runtime do
+            visibleStages[state.activeStage]=true
+            local root=rootFor(player)
+            if root then
+                for i,stage in Catalog.Stages do
+                    if (root.Position-stage.center).Magnitude<170 then visibleStages[i]=true end
+                end
+            end
+        end
+        for stage in visibleStages do
+            for _,h in hazards[stage] or {} do animate(h,now) end
+        end
     end)
 end
 return Challenges

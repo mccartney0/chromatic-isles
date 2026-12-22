@@ -9,6 +9,7 @@ Sandbox multiplayer de pintura e construção 3D no Roblox. Desenvolvido para a 
 - Arraste no cenário para pintar ou criar objetos. Use as teclas 1 a 6, ou os botões da interface, para selecionar ferramentas. Z desfaz o último desenho e X alterna a borracha.
 - Pontes e rampas estão disponíveis desde o início. Comece em uma superfície firme, arraste sobre o vazio e continue a partir da extremidade da última construção. As estruturas são compartilhadas entre jogadores.
 - A prévia mostra quanto pigmento o traço consome. Um traço maior que o saldo é interrompido no ponto alcançável, preservando a parte construída.
+- Com Tinta, arrastar da borda através do vazio transforma o traço em uma ponte automática. A ponte se ajusta à altura e à borda da ilha de destino; o jogador pode continuar uma criação própria ou de outro jogador.
 - O menu Guia explica as seis ferramentas e as corridas. Esculturas são pesos físicos para ativar placas e portões nas fases avançadas; cada circuito é uma corrida opcional com prêmio inicial e recorde pessoal.
 - A experiência privada encontra-se em [Chromatic Isles](https://www.roblox.com/games/83164753714467/Chromatic-Isles).
 
@@ -70,6 +71,9 @@ Todas as 18 fases possuem circuitos pessoais com tempo e recompensas de primeira
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Revisão 32 publicada privadamente e confirmada no Creator Hub. Corrigida a projeção do cursor, pintura automática entre ilhas, encaixe de alturas e corte do desenho por pigmento. Teste real com mouse e caminhada atravessou consecutivamente Ateliê, Jardim Celeste e Observatório (17 studs de diferença na segunda travessia). Testes de 2 e 4 clientes validaram o saldo individual, ponte de uma peça e extensão sobre a construção de outro jogador. HUD/guia conferidos no iPhone 17 Pro em paisagem.
+- Otimização: objetos do cenário com sombra passaram de 1.387 para 213; 15 sinalizadores 3D foram adicionados com colisão, consulta e sombra desativadas. Traços retos agora consolidam segmentos, prévias reutilizam peças, obstáculos distantes deixam de ser animados e a HUD atualiza pigmento independentemente do restante. A amostra de 120 quadros no Studio (1736×764) permaneceu em cerca de 16,66 ms por quadro, com p95 de 17,83 ms antes e 17,56 ms depois. O teste em hardware móvel físico continua pendente.
 
 - Revisão 27 publicada privadamente e confirmada no Creator Hub. HUD redesenhada com ícones 3D originais, menu responsivo, guia, fase atual e cronômetro pessoal. Os 18 circuitos ganharam relógios 3D. Testes individuais validaram início, marcadores, premiação e fechamento do cronômetro. O iPhone 17 Pro em paisagem foi testado com o menu compacto e o guia. Testes de dois e quatro clientes confirmaram ícones com câmeras locais, texto de pigmento, fase e independência do painel do circuito.
 

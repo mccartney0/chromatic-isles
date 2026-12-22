@@ -134,10 +134,11 @@ end
 local menu=button(gui,"MenuToggle","Menu",UDim2.fromOffset(88,42),UDim2.new(1,-12,0,10))
 menu.AnchorPoint=Vector2.new(1,0);menu.Visible=false
 
-local stageCard=surface(gui,"StageCard",UDim2.fromOffset(264,48),UDim2.new(1,-14,0,64))
+local stageCard=surface(gui,"StageCard",UDim2.fromOffset(264,66),UDim2.new(1,-14,0,64))
 stageCard.AnchorPoint=Vector2.new(1,0);scale(stageCard)
 label(stageCard,"Caption","FASE ATUAL",UDim2.fromOffset(240,16),UDim2.fromOffset(12,5),10,lavender)
 label(stageCard,"NameLabel","Ateliê dos iniciantes",UDim2.fromOffset(240,24),UDim2.fromOffset(12,19),15,white)
+label(stageCard,"Objective","0/2 marcas  •  0/2 estrelas",UDim2.fromOffset(240,19),UDim2.fromOffset(12,44),12,muted)
 
 local trial=surface(gui,"Trial",UDim2.fromOffset(270,79),UDim2.new(.5,0,0,10))
 trial.AnchorPoint=Vector2.new(.5,0);scale(trial);trial.Visible=false
