@@ -138,13 +138,15 @@ local function checkTrial(player,p,s,root,now)
         end
         local elapsed=math.max(1,math.ceil(now-trial.started))
         local key=tostring(trial.stage)
+        local stars=Catalog.TrialStars(trial.stage)
+        p.bonusStars+=stars
         local prior=p.trials[key]
         if not prior or elapsed<prior then p.trials[key]=elapsed end
         if not prior then
             local reward=Catalog.TrialReward(trial.stage)
             p.coins+=reward;context.earnXP(p,30+trial.stage*8)
-            context.message(player,"CIRCUITO CONCLUÍDO em "..elapsed.."s! +"..reward.." moedas")
-        else context.message(player,"Circuito concluído em "..elapsed.."s • recorde "..p.trials[key].."s") end
+            context.message(player,"CIRCUITO CONCLUÍDO em "..elapsed.."s! +"..reward.." moedas e +"..stars.." estrelas")
+        else context.message(player,"Circuito concluído em "..elapsed.."s • recorde "..p.trials[key].."s • +"..stars.." estrelas") end
         Challenges.Cancel(player,s);context.sync(player)
     end
 end
@@ -183,7 +185,7 @@ function Challenges.Start(runtime,profiles,sync,earnXP,rootFor,message,event)
             s.trial={stage=i,started=now,deadline=now+Catalog.TrialDuration(i),next=1}
             player:SetAttribute("TrialActive",true);player:SetAttribute("TrialRemaining",Catalog.TrialDuration(i))
             player:SetAttribute("TrialProgress",0);player:SetAttribute("TrialTotal",#nodes)
-            message(player,"Circuito iniciado! Siga os marcadores em ordem.")
+            message(player,"Circuito iniciado! Siga os marcadores em ordem para ganhar "..Catalog.TrialStars(i).." estrelas.")
         end)
     end
     local elapsed=0

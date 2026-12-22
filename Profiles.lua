@@ -1,18 +1,20 @@
 local DSS=game:GetService("DataStoreService")
 local RunService=game:GetService("RunService")
+local Catalog=require(game:GetService("ReplicatedStorage").ChromaticCatalog)
 local Profiles={Data={}, Busy={}}
 local live=not RunService:IsStudio() and game.GameId~=0
 local store=live and DSS:GetDataStore("ChromaticIslesProfiles_v1")
 local rank=live and DSS:GetOrderedDataStore("ChromaticIslesXP_v1")
 local session=game.JobId
 local function defaults()
-    return {coins=150,xp=0,stars={},starsSpent=0,palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,selectedColor=1,strokes=0,builds=0,sold=0,mission=1,stage=1,artistBag=true,rebirths=0,lifetimeXP=0,stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}},inventory={},loot={},pickupTimes={},trials={},fixerReady=false,diluentUses=0,receipts={},gallery={}}
+    return {coins=150,xp=0,stars={},starsSpent=0,bonusStars=0,palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,selectedColor=1,strokes=0,builds=0,sold=0,mission=1,stage=1,artistBag=true,rebirths=0,lifetimeXP=0,stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}},inventory={},loot={},pickupTimes={},trials={},fixerReady=false,diluentUses=0,receipts={},gallery={}}
 end
 local function copy(t)
     local out={}; for k,v in t do out[k]=type(v)=="table" and copy(v) or v end; return out
 end
 local function merge(data)
     if type(data)~="table" then return defaults() end
+    local legacyStars=data.bonusStars==nil
     for k,v in defaults() do if type(data[k])~=type(v) then data[k]=v end end
     -- Rename prior equipment without losing purchases or the equipped tier.
     for old,new in {Trail="Reservoir",Aura="Resin",Trainer="Mixer"} do
@@ -21,7 +23,11 @@ local function merge(data)
         data.upgrades[old]=nil; data.equipped[old]=nil
     end
     local collected=0; for _,found in data.stars do if found then collected+=1 end end
-    data.starsSpent=math.isfinite(data.starsSpent) and math.clamp(math.floor(data.starsSpent),0,collected) or 0
+    data.bonusStars=math.isfinite(data.bonusStars) and math.max(0,math.floor(data.bonusStars)) or 0
+    if legacyStars and math.isfinite(data.stage) then
+        for stage=1,math.clamp(math.floor(data.stage)-1,0,#Catalog.Stages) do data.bonusStars+=Catalog.StageStars(stage) end
+    end
+    data.starsSpent=math.isfinite(data.starsSpent) and math.clamp(math.floor(data.starsSpent),0,collected+data.bonusStars) or 0
     data.rebirths=math.clamp(math.floor(data.rebirths),0,10)
     if not math.isfinite(data.selectedColor) or data.selectedColor<1 or data.selectedColor%1~=0 then data.selectedColor=1 end
     for i=1,4 do data.palette[tostring(i)]=true end
@@ -38,6 +44,7 @@ local function grantReceipt(data,grant)
     if type(grant)=="number" then
         data.coins+=grant
     elseif type(grant)=="table" then
+        data.bonusStars+=(grant.stars or 0)
         for key,amount in grant.inventory or {} do
             data.inventory[key]=(data.inventory[key] or 0)+amount
         end

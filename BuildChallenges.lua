@@ -99,7 +99,7 @@ for i,stage in C.Stages do
     local startPosition=safeGround(stage.spawn,Vector3.new(-5,0,5))+Vector3.new(0,1.3,0)
     local start=object(circuit,"Start",startPosition,Vector3.new(2,2.2,2),Color3.fromRGB(85,211,246),Enum.Material.Neon)
     circuitBeacon(start)
-    local prompt=Instance.new("ProximityPrompt",start);prompt.Name="Prompt";prompt.ActionText="Iniciar corrida";prompt.ObjectText="Circuito • "..C.TrialReward(i).." moedas / "..C.TrialDuration(i).."s";prompt.HoldDuration=.3;prompt.MaxActivationDistance=7;prompt.RequiresLineOfSight=false
+    local prompt=Instance.new("ProximityPrompt",start);prompt.Name="Prompt";prompt.ActionText="Iniciar corrida";prompt.ObjectText="Circuito • "..C.TrialStars(i).." estrelas / "..C.TrialDuration(i).."s";prompt.HoldDuration=.3;prompt.MaxActivationDistance=7;prompt.RequiresLineOfSight=false
     label(start,"CIRCUITO "..C.TrialDuration(i).."s",Color3.fromRGB(179,241,255),65)
     local selected=#spots<=3 and spots or {spots[1],spots[math.ceil(#spots/2)],spots[#spots]}
     for j,point in selected do

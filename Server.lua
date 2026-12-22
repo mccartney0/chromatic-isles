@@ -26,6 +26,12 @@ local function setting(key,fallback,low,high)
     return type(v)=="number" and math.isfinite(v) and math.clamp(v,low,high) or fallback
 end
 local function countStars(p) local n=0; for _,v in p.stars do if v then n+=1 end end; return n end
+local function starBalance(p) return math.max(0,countStars(p)+p.bonusStars-p.starsSpent) end
+local function spendStars(p,cost)
+    if starBalance(p)<cost then return false end
+    p.starsSpent+=cost
+    return true
+end
 local function message(player,t) event:FireClient(player,"Toast",t) end
 local function validIndex(i,max) return type(i)=="number" and i%1==0 and i>=1 and i<=max end
 local function allowedColor(p,s,i)
@@ -44,11 +50,9 @@ local function sync(player)
     local p,s=Profiles.Data[player],runtime[player]; if not p or not s then return end
     local stars=countStars(p)
     local stats=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths,s.passes)
-    local previousCapacity=player:GetAttribute("InkMax") or stats.capacity
-    if stats.capacity>previousCapacity and Catalog.Level(p.xp)>(player:GetAttribute("Level") or 1) then s.ink+=stats.capacity-previousCapacity end
     s.ink=math.min(s.ink,stats.capacity)
     local tint=selectedColor(p,s)
-    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,StarBalance=math.max(0,stars-p.starsSpent),Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=math.floor(creationDuration(p,s,2,tint)+.5),PaintDuration=math.floor(creationDuration(p,s,1,tint)+.5),SelectedColor=tint,Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,FixerReady=p.fixerReady,DiluentUses=p.diluentUses,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
+    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,StarBalance=starBalance(p),Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=math.floor(creationDuration(p,s,2,tint)+.5),PaintDuration=math.floor(creationDuration(p,s,1,tint)+.5),SelectedColor=tint,Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,FixerReady=p.fixerReady,DiluentUses=p.diluentUses,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
     for _,pass in Catalog.Passes do player:SetAttribute(pass.key,s.passes[pass.key]==true) end
     local ls=player:FindFirstChild("leaderstats"); if ls then ls.Stars.Value=stars; ls.Level.Value=Catalog.Level(p.xp); ls.Rebirths.Value=p.rebirths end
     event:FireClient(player,"Profile",{palette=p.palette,selectedColor=tint,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag,inventory=p.inventory,loot=p.loot,trials=p.trials,pickupTimes=p.pickupTimes})
@@ -148,8 +152,10 @@ local function checkStage(player)
     p.stage+=1
     p.stageTargets={}
     p.coins+=stage.reward
+    local stars=Catalog.StageStars(p.stage-1)
+    p.bonusStars+=stars
     earnXP(p,stage.xp)
-    message(player,"FASE CONCLUÍDA! +"..stage.reward.." moedas. Abra Fases para avançar.")
+    message(player,"FASE CONCLUÍDA! +"..stage.reward.." moedas e +"..stars.." estrelas. Abra Fases para avançar.")
     sync(player)
 end
 local function contribute(player,mode,points,size,model,settled)
@@ -464,18 +470,12 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         local key=tostring(arg.index)
         if not owned[key] then
             if Catalog.Level(p.xp)<item.level or p.rebirths<(item.rebirth or 0) then message(player,"Requer nível "..item.level.." e "..(item.rebirth or 0).." renascimentos."); return end
-            if item.starCost then
-                if countStars(p)-p.starsSpent<item.starCost then message(player,"Estrelas insuficientes."); return end
-                p.starsSpent+=item.starCost
-            else
-                if p.coins<item.price then message(player,"Moedas insuficientes"); return end
-                p.coins-=item.price
-            end
+            if not spendStars(p,item.starCost) then message(player,"Estrelas insuficientes. Conclua circuitos para ganhar mais."); return end
             owned[key]=true
         end
         p.equipped[arg.category]=arg.index
         applyEquipment(player); sync(player); message(player,item.name.." equipado")
-    elseif kind=="brush" and validIndex(arg,#Catalog.Brushes) then local b=Catalog.Brushes[arg]; if not p.brushes[tostring(arg)] then if Catalog.Level(p.xp)<b.level then return end; if p.coins<b.price then return end; p.coins-=b.price; p.brushes[tostring(arg)]=true end; p.brush=arg; sync(player)
+    elseif kind=="brush" and validIndex(arg,#Catalog.Brushes) then local b=Catalog.Brushes[arg]; if not p.brushes[tostring(arg)] then if Catalog.Level(p.xp)<b.level then return end; if not spendStars(p,b.starCost) then message(player,"Estrelas insuficientes. Conclua circuitos para ganhar mais."); return end; p.brushes[tostring(arg)]=true end; p.brush=arg; sync(player)
     elseif kind=="buyConsumable" and type(arg)=="string" then
         local item=Catalog.Consumables[arg]
         if not item then return end
@@ -538,7 +538,7 @@ end
 world.Props.Recycler.RecyclePrompt.Triggered:Connect(function(player) local s=runtime[player]; local root=characterRoot(player); if s and root and (root.Position-world.Props.Recycler.Position).Magnitude<=15 then reclaim(player,s.models[#s.models]) end end)
 MarketplaceService.ProcessReceipt=function(info)
     local player=Players:GetPlayerByUserId(info.PlayerId); if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
-    for _,product in Catalog.Products do if product.id>0 and product.id==info.ProductId then if Profiles.Receipt(player,tostring(info.PurchaseId),product.amount or {inventory=product.inventory}) then sync(player); return Enum.ProductPurchaseDecision.PurchaseGranted end; break end end
+    for _,product in Catalog.Products do if product.id>0 and product.id==info.ProductId then if Profiles.Receipt(player,tostring(info.PurchaseId),product.amount or {inventory=product.inventory,stars=product.stars}) then sync(player); return Enum.ProductPurchaseDecision.PurchaseGranted end; break end end
     return Enum.ProductPurchaseDecision.NotProcessedYet
 end
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player,id,bought)

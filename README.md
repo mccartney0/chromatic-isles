@@ -26,7 +26,7 @@ Sandbox multiplayer de pintura e construção 3D no Roblox. Desenvolvido para a 
 
 A campanha percorre oito regiões: Ateliê, Bosque Prisma, Costa Coral, Jardim Celeste, Observatório, Arquipélago Esmeralda, Montanhas Rubi e Cidadela Cromática. As três últimas ampliam a exploração com cadeias de ilhas, terraços e desafios que combinam ferramentas. As marcas concluídas são compartilhadas no servidor. Cada jogador contribui com pelo menos uma marca e recolhe suas próprias estrelas para receber a recompensa e desbloquear a próxima fase. Jogadores avançados podem retornar às fases anteriores para ajudar amigos.
 
-O pigmento é consumido ao criar e se recupera gradualmente. Cada nível concede automaticamente +3 de capacidade e +0,15 de regeneração por segundo (até o nível 25). A duração inicial é de 55 segundos para estruturas e 24 segundos para tinta. As tintas equipadas e resinas adquiridas com estrelas aumentam a duração. O aviso visual aparece nos oito segundos finais. O menu Fases permite viajar aos checkpoints desbloqueados; a queda de uma ilha devolve o jogador ao checkpoint.
+O pigmento é consumido ao criar e se recupera gradualmente. A capacidade inicial é de 100 pigmentos e a regeneração base é de 8 pigmentos por segundo. As três melhorias são adquiridas com estrelas; o XP libera conteúdo e renascimentos. A duração inicial é de 55 segundos para estruturas e 24 segundos para tinta. As tintas equipadas e resinas adquiridas com estrelas aumentam a duração. O aviso visual aparece nos oito segundos finais. O menu Fases permite viajar aos checkpoints desbloqueados; a queda de uma ilha devolve o jogador ao checkpoint.
 
 ## Coleção de tintas
 
@@ -47,7 +47,7 @@ Cada região utiliza tipos diferentes de obstáculos: barreiras móveis, lâmina
 
 O Mar de Vidro tem marés transversais com pausas visíveis, a Forja de Âmbar tem respiradouros que avisam antes de lançar uma coluna de magma e a Nebulosa de Tinta tem anomalias gravitacionais com trajetória em oito e períodos ativos na altura do jogador.
 
-Todas as 18 fases possuem circuitos pessoais com tempo e recompensas de primeira conclusão. O jogador inicia junto ao monumento do circuito e passa pelos marcadores em ordem; o melhor tempo fica salvo. Há 72 pickups individuais: moedas, materiais e consumíveis, com recarga de 75 segundos por jogador.
+Todas as 18 fases possuem circuitos pessoais com tempo e recompensas de 3 a 11 estrelas em cada vitória. A primeira vitória também dá moedas e XP. A primeira conclusão de cada fase concede 7 a 41 estrelas adicionais. O jogador inicia junto ao monumento do circuito e passa pelos marcadores em ordem; o melhor tempo fica salvo. Há 72 pickups individuais: moedas, materiais e consumíveis, com recarga de 75 segundos por jogador.
 
 ## Direção de arte das ilhas
 
@@ -70,7 +70,9 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 ## Equipamentos e exploração
 
 - Reservatórios aumentam a capacidade e aparecem como um equipamento no avatar.
-- Resinas aumentam a duração das formas e aparecem como cartuchos. Custam 2, 4, 6, 9, 12 ou 16 estrelas e concedem respectivamente +5, +10, +17, +25, +32 ou +40 segundos enquanto equipadas. O saldo disponível é separado do total de estrelas descobertas, mantendo desbloqueios e missões. Resinas já adquiridas continuam disponíveis.
+- Resinas aumentam a duração das formas e aparecem como cartuchos. Custam 10, 25, 60, 120, 240 ou 450 estrelas e concedem respectivamente +5, +10, +17, +25, +32 ou +40 segundos enquanto equipadas.
+- Reservatórios custam 10, 25, 60, 120, 240 ou 450 estrelas. Misturadores custam 10, 25, 60, 120 ou 240 estrelas. Pincéis avançados custam 15, 75 e 200 estrelas.
+- O saldo disponível inclui descobertas, vitórias dos circuitos, recompensas das fases e pacotes de Robux. Gastar estrelas preserva as descobertas e os desbloqueios. Os itens previamente adquiridos são mantidos, e as fases concluídas antes da atualização recebem seus bônus uma vez.
 - Misturadores aumentam a regeneração e o rendimento da destilação.
 - Cristais interativos espalhados pela campanha dão XP, moedas e pigmento. Cada cristal tem uma recarga individual de 45 segundos.
 - Equipamentos avançados são desbloqueados por nível e renascimento; os itens adquiridos nas revisões anteriores são migrados para seus equivalentes.
@@ -90,6 +92,8 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Revisão 43 salva e publicada pelo Studio. Testes individuais confirmaram compras das três categorias, saldo de 40 para 10, capacidade +12, regeneração +0,6/s, duração +5s, ausência de bônus automático por XP e recusa de compra insuficiente. Dois circuitos concluídos concederam +3 estrelas cada e a primeira fase concedeu +7. A reconciliação isolada de recibos confirmou 425 estrelas, sem duplicação, preservação de saldo gasto e migração de perfis. Três novos produtos confirmados à venda com os preços aprovados.
 
 - Correção de duração publicada após a revisão 42 salva. Teste individual validou duração base de 24/55 segundos sem passes, ausência de bônus automático de XP, compra de resina com estrelas, recusa por saldo insuficiente e equipagem repetida sem cobrar novamente. Compra de tintas soma o bônus à resina equipada.
 
@@ -121,6 +125,9 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 
 | Produto | ID Roblox | Robux |
 |---|---:|---:|
+| 25 estrelas | 3750191124 | 29 |
+| 100 estrelas | 3750191117 | 99 |
+| 300 estrelas | 3750191121 | 249 |
 | 1.500 moedas | 3750067311 | 49 |
 | 5.000 moedas | 3750067316 | 149 |
 | Pacote Aurora permanente | 2130823175 | 199 |
@@ -133,4 +140,4 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 
 Universe ID: `10792822679`. Place ID: `83164753714467`.
 
-Os pacotes de moedas são processados no servidor pela experiência publicada, com persistência via `UpdateAsync`. Os Game Passes são verificados no servidor pelo MarketplaceService. Os benefícios permanentes permanecem associados à conta Roblox, inclusive após renascimento. Os testes no Studio usam dados isolados. A classificação da experiência é Moderada devido à criação livre visível entre jogadores; a publicação continua privada.
+Os pacotes de moedas e estrelas são processados no servidor pela experiência publicada, com persistência via `UpdateAsync`. Os Game Passes são verificados no servidor pelo MarketplaceService. Os benefícios permanentes permanecem associados à conta Roblox, inclusive após renascimento. Os testes no Studio usam dados isolados. A classificação da experiência é Moderada devido à criação livre visível entre jogadores; a publicação continua privada.

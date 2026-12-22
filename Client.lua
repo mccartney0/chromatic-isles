@@ -241,8 +241,8 @@ local function open(name)
     if name=="Ateliê" then
         row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 55))
         if player:GetAttribute("PassBag") then row("Mochila Artista","Visual cosmético permanente",function() send("toggleBag") end,lime,profile.artistBag and "Retirar mochila" or "Equipar mochila") end
-        row("Nível aumenta o poder","A cada nível: +3 pigmentos e +0,15/s, até o nível 25. Compre tintas e resinas para aumentar a duração.")
-        for i,b in C.Brushes do row(b.name,string.format("Nv. %d • %d pigmentos • +%ds duração • %d moedas",b.level,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0,ownedPasses()).capacity,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0,ownedPasses()).durationBonus,b.price),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
+        row("Melhore com estrelas","Conclua fases e repita circuitos para comprar pincéis, capacidade, regeneração e duração.",function() open("Melhorias") end,lime,"Melhorias")
+        for i,b in C.Brushes do row(b.name,string.format("%d pigmentos • %.1f/s • +%ds duração • %d estrelas",b.capacity,b.regen,(i-1)*4,b.starCost),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
         row("Coleção de tintas", "Compre, equipe e revenda pigmentos. Cores especiais aumentam a duração.",function() open("Tintas") end,C.Colors[color].color,"Abrir paleta")
     elseif name=="Tintas" then
         local count=0;for i in C.Colors do if available(i) then count+=1 end end
@@ -258,16 +258,18 @@ local function open(name)
         end
     elseif name=="Melhorias" then
         row("Equipamentos permanentes","Combine reservatório, resina e misturador com o seu pincel.",nil,lime)
-        row("Estrelas para melhorias",string.format("%d disponíveis • %d/65 encontradas. Gastar estrelas não bloqueia fases.",player:GetAttribute("StarBalance") or 0,countStars()),nil,lime)
-        for _,category in {"Resin","Reservoir","Mixer"} do
+        row("Estrelas para melhorias",string.format("%d disponíveis • %d/65 descobertas. Repita circuitos para ganhar mais.",player:GetAttribute("StarBalance") or 0,countStars()),nil,lime)
+        row("Comprar estrelas","Pacotes de 25, 100 e 300 estrelas.",function() open("Loja") end,lime,"Ver pacotes")
+        for _,category in {"Reservoir","Mixer","Resin"} do
             local heading=category=="Reservoir" and "Reservatórios • capacidade" or category=="Resin" and "Resinas • duração" or "Misturadores • recarga e destilação"
             row(heading,category=="Mixer" and "Explore cristais de pigmento para destilar e ganhar XP." or "Equipamento físico visível no personagem.",nil,lime)
             for i,item in C.Upgrades[category] do
                 local equipped=profile.equipped[category]==i
                 local owned=profile.upgrades[category][tostring(i)]
                 local detail=category=="Reservoir" and "+"..item.capacity.." pigmentos" or category=="Resin" and "+"..item.duration.."s de duração" or "+"..item.regen.." pigmentos/s • +"..item.harvest.." destilação"
-                local price=item.starCost and (item.starCost.." estrelas") or (item.price.." moedas")
-                row(item.name,string.format("%s • Nv. %d • R%d • %s",detail,item.level,item.rebirth or 0,price),function()
+                local price=item.starCost.." estrelas"
+                local requirement=(item.rebirth or 0)>0 and (" • R"..item.rebirth) or ""
+                row(item.name,detail..requirement.." • "..price,function()
                     send("upgrade",{category=category,index=i})
                 end,item.color,equipped and "Equipado" or owned and "Equipar" or "Comprar")
             end
@@ -332,8 +334,8 @@ local function open(name)
                 for _,kind in C.HazardPatterns[i] do table.insert(names,C.HazardNames[kind]) end
                 if #names>0 then row("Armadilhas",table.concat(names," • ")..". Desvie para preservar pigmento.",nil,Color3.fromRGB(255,171,111)) end
                 local best=profile.trials[tostring(i)]
-                row("Circuito cronometrado",string.format("Limite %ds • prêmio %d moedas • recorde %s",C.TrialDuration(i),C.TrialReward(i),best and best.."s" or "—"),nil,lime)
-                row(stage.description,"Ajude com uma marca, recolha suas estrelas e conclua com o grupo. +"..stage.reward.." moedas.")
+                row("Circuito cronometrado",string.format("Limite %ds • +%d estrelas por vitória • recorde %s",C.TrialDuration(i),C.TrialStars(i),best and best.."s" or "—"),nil,lime)
+                row(stage.description,"Ajude com uma marca, recolha suas estrelas e conclua com o grupo. +"..stage.reward.." moedas e +"..C.StageStars(i).." estrelas.")
                 if stage.recipes then
                     for j,recipe in stage.recipes do
                         row(C.Modes[C.TargetMode(stage,j)].name.." "..j.." • "..recipe.label,string.format("Ligue A a B • traço mínimo %dm%s",recipe.minLength,recipe.minSize and " • pincel M/G" or ""),nil,world:GetAttribute("Stage_"..i.."_"..j) and lime or muted)
@@ -349,10 +351,10 @@ local function open(name)
         for i,m in C.Modes do
             row(m.name,m.description..(m.stars>0 and (" • requer "..m.stars.." estrelas") or " • disponível desde o início"),nil,unlocked(i) and white or muted)
         end
-        row("Corra por moedas","Aproxime-se do relógio de cada fase e inicie o circuito. Passe pelas marcas na ordem antes do tempo acabar.",nil,lime)
+        row("Corra por estrelas","Aproxime-se do relógio de cada fase e inicie o circuito. Passe pelas marcas na ordem antes do tempo acabar. Ganhe estrelas em todas as vitórias.",nil,lime)
         local active=player:GetAttribute("ActiveStage") or 1
-        row("Circuito desta fase",string.format("%ds • %d moedas e XP na primeira vitória. Recorde: %s",C.TrialDuration(active),C.TrialReward(active),profile.trials[tostring(active)] and profile.trials[tostring(active)].."s" or "—"))
-        row("Construções temporárias","Aumente capacidade, duração e recarga com nível, equipamentos e consumíveis.")
+        row("Circuito desta fase",string.format("%ds • +%d estrelas por vitória • recorde %s",C.TrialDuration(active),C.TrialStars(active),profile.trials[tostring(active)] and profile.trials[tostring(active)].."s" or "—"))
+        row("Construções temporárias","Use estrelas para melhorar capacidade, duração e recarga. Tintas, equipamentos e consumíveis também ajudam.")
     elseif name=="Missões" then
         for i,m in C.Missions do local progress=m.metric=="stars" and countStars() or profile[m.metric] or 0; row(m.name,string.format("%s  %d/%d  •  +%d moedas",i<profile.mission and "Concluída" or "Desafio",math.min(progress,m.target),m.target,m.reward),nil,i<profile.mission and lime or white) end
         for i,m in C.Modes do row(m.name,"Desbloqueio com "..m.stars.." estrelas • "..m.description,nil,unlocked(i) and lime or muted) end

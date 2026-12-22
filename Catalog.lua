@@ -47,38 +47,37 @@ function C.ColorRefund(index)
     return tint and not tint.pass and math.floor((tint.price or 0)*.45) or 0
 end
 C.Brushes = {
-    {name="Pincel de viagem", price=0, level=1, capacity=100, regen=8},
-    {name="Pincel Fluido", price=350, level=2, capacity=130, regen=8.7},
-    {name="Pincel Prisma", price=1100, level=4, capacity=165, regen=9.5},
-    {name="Pincel Celeste", price=2800, level=7, capacity=210, regen=10.5},
+    {name="Pincel de viagem", starCost=0,level=1, capacity=100, regen=8},
+    {name="Pincel Fluido", starCost=15,level=1, capacity=130, regen=8.7},
+    {name="Pincel Prisma", starCost=75,level=1, capacity=165, regen=9.5},
+    {name="Pincel Celeste", starCost=200,level=1, capacity=210, regen=10.5},
 }
-C.Progression = {capacityPerLevel=3, regenPerLevel=.15, bonusLevelCap=24}
 C.Upgrades = {
     Reservoir = {
-        {name="Frasco básico",price=0,level=1,capacity=0,color=Color3.fromRGB(190,205,219)},
-        {name="Reservatório Broto",price=220,level=1,capacity=12,color=Color3.fromRGB(116,232,143)},
-        {name="Reservatório Maré",price=750,level=3,capacity=25,color=Color3.fromRGB(86,202,250)},
-        {name="Reservatório Prisma",price=1800,level=5,capacity=40,color=Color3.fromRGB(185,138,255)},
-        {name="Reservatório Estelar",price=4200,level=8,capacity=60,color=Color3.fromRGB(255,204,99)},
-        {name="Tanque de Vidro Vivo",price=6500,level=3,rebirth=1,capacity=75,color=Color3.fromRGB(114,238,209)},
-        {name="Cápsula Infinita",price=10500,level=5,rebirth=3,capacity=95,color=Color3.fromRGB(225,144,255)},
+        {name="Frasco básico",starCost=0,level=1,capacity=0,color=Color3.fromRGB(190,205,219)},
+        {name="Reservatório Broto",starCost=10,level=1,capacity=12,color=Color3.fromRGB(116,232,143)},
+        {name="Reservatório Maré",starCost=25,level=1,capacity=25,color=Color3.fromRGB(86,202,250)},
+        {name="Reservatório Prisma",starCost=60,level=1,capacity=40,color=Color3.fromRGB(185,138,255)},
+        {name="Reservatório Estelar",starCost=120,level=1,capacity=60,color=Color3.fromRGB(255,204,99)},
+        {name="Tanque de Vidro Vivo",starCost=240,level=1,rebirth=1,capacity=75,color=Color3.fromRGB(114,238,209)},
+        {name="Cápsula Infinita",starCost=450,level=1,rebirth=3,capacity=95,color=Color3.fromRGB(225,144,255)},
     },
     Resin = {
-        {name="Ligante comum",price=0,starCost=0,level=1,duration=0,color=Color3.fromRGB(190,205,219)},
-        {name="Resina Flexível",starCost=2,level=1,duration=5,color=Color3.fromRGB(110,236,216)},
-        {name="Resina de Pétala",starCost=4,level=1,duration=10,color=Color3.fromRGB(255,157,212)},
-        {name="Resina Violeta",starCost=6,level=1,duration=17,color=Color3.fromRGB(154,125,255)},
-        {name="Resina Dourada",starCost=9,level=1,duration=25,color=Color3.fromRGB(255,190,86)},
-        {name="Resina de Âmbar",starCost=12,level=1,rebirth=2,duration=32,color=Color3.fromRGB(255,157,80)},
-        {name="Resina de Obsidiana",starCost=16,level=1,rebirth=3,duration=40,color=Color3.fromRGB(174,132,255)},
+        {name="Ligante comum",starCost=0,level=1,duration=0,color=Color3.fromRGB(190,205,219)},
+        {name="Resina Flexível",starCost=10,level=1,duration=5,color=Color3.fromRGB(110,236,216)},
+        {name="Resina de Pétala",starCost=25,level=1,duration=10,color=Color3.fromRGB(255,157,212)},
+        {name="Resina Violeta",starCost=60,level=1,duration=17,color=Color3.fromRGB(154,125,255)},
+        {name="Resina Dourada",starCost=120,level=1,duration=25,color=Color3.fromRGB(255,190,86)},
+        {name="Resina de Âmbar",starCost=240,level=1,rebirth=2,duration=32,color=Color3.fromRGB(255,157,80)},
+        {name="Resina de Obsidiana",starCost=450,level=1,rebirth=3,duration=40,color=Color3.fromRGB(174,132,255)},
     },
     Mixer = {
-        {name="Misturador básico",price=0,level=1,regen=0,harvest=0,color=Color3.fromRGB(115,213,225)},
-        {name="Misturador Fluido",price=300,level=2,regen=.6,harvest=2,color=Color3.fromRGB(110,230,168)},
-        {name="Misturador Prisma",price=1150,level=4,regen=1.2,harvest=4,color=Color3.fromRGB(177,140,255)},
-        {name="Misturador Solar",price=3200,level=7,regen=2,harvest=7,color=Color3.fromRGB(255,200,105)},
-        {name="Destilador Celeste",price=6400,level=4,rebirth=1,regen=2.8,harvest=10,color=Color3.fromRGB(123,220,255)},
-        {name="Reator Cromático",price=9500,level=5,rebirth=3,regen=4,harvest=14,color=Color3.fromRGB(245,144,231)},
+        {name="Misturador básico",starCost=0,level=1,regen=0,harvest=0,color=Color3.fromRGB(115,213,225)},
+        {name="Misturador Fluido",starCost=10,level=1,regen=.6,harvest=2,color=Color3.fromRGB(110,230,168)},
+        {name="Misturador Prisma",starCost=25,level=1,regen=1.2,harvest=4,color=Color3.fromRGB(177,140,255)},
+        {name="Misturador Solar",starCost=60,level=1,regen=2,harvest=7,color=Color3.fromRGB(255,200,105)},
+        {name="Destilador Celeste",starCost=120,level=1,rebirth=1,regen=2.8,harvest=10,color=Color3.fromRGB(123,220,255)},
+        {name="Reator Cromático",starCost=240,level=1,rebirth=3,regen=4,harvest=14,color=Color3.fromRGB(245,144,231)},
     },
 }
 C.Rebirth = {capacity=10,regen=.25,duration=2,xpBonus=.10,maximum=10}
@@ -102,7 +101,6 @@ function C.Upgrade(category,index)
 end
 function C.Stats(xp,brushIndex,equipped,rebirths,passes)
     local brush=C.Brushes[brushIndex] or C.Brushes[1]
-    local bonus=math.clamp(C.Level(xp)-1,0,C.Progression.bonusLevelCap)
     equipped=equipped or {}
     local reservoir=C.Upgrade("Reservoir",equipped.Reservoir)
     local resin=C.Upgrade("Resin",equipped.Resin)
@@ -110,8 +108,8 @@ function C.Stats(xp,brushIndex,equipped,rebirths,passes)
     local rebirth=math.clamp(rebirths or 0,0,C.Rebirth.maximum)
     local cartridge=passes and passes.PassCartridge and 1 or 0
     return {
-        capacity=brush.capacity+bonus*C.Progression.capacityPerLevel+reservoir.capacity+rebirth*C.Rebirth.capacity+20*cartridge,
-        regen=brush.regen+bonus*C.Progression.regenPerLevel+mixer.regen+rebirth*C.Rebirth.regen,
+        capacity=brush.capacity+reservoir.capacity+rebirth*C.Rebirth.capacity+20*cartridge,
+        regen=brush.regen+mixer.regen+rebirth*C.Rebirth.regen,
         durationBonus=(brushIndex-1)*4+resin.duration+rebirth*C.Rebirth.duration+8*cartridge,
     }
 end
@@ -347,6 +345,9 @@ C.Loot = {
     SkyRelic={name="Relíquia Celeste",value=80,color=Color3.fromRGB(185,146,255)},
 }
 C.Products = {
+    {id=3750191124,name="25 estrelas",stars=25,price=29,description="25 estrelas para comprar melhorias"},
+    {id=3750191117,name="100 estrelas",stars=100,price=99,description="100 estrelas para comprar melhorias"},
+    {id=3750191121,name="300 estrelas",stars=300,price=249,description="300 estrelas para comprar melhorias"},
     {id=3750067311,name="1.500 moedas",amount=1500,price=49,description="Pacote fixo de moedas"},
     {id=3750067316,name="5.000 moedas",amount=5000,price=149,description="Pacote fixo de moedas"},
     {id=3750107791,name="Kit Criativo",price=29,inventory={Fixer=3,Refill=3,Diluent=3},description="3 fixadores + 3 recargas + 3 diluentes"},
@@ -365,6 +366,8 @@ function C.TrialDuration(stage)
     return 115+(stage-15)*5
 end
 function C.TrialReward(stage) return 100+stage*45 end
+function C.TrialStars(stage) return 2+math.ceil(stage/2) end
+function C.StageStars(stage) return 5+stage*2 end
 C.Passes = {
     {key="PassAurora",id=2130823175,name="Pacote Aurora",price=199,description="Tintas Aurora e Ouro, acabamento luminoso e +6s de duração ao usar essas tintas."},
     {key="PassMineral",id=2129699207,name="Paleta Mineral",price=49,description="Rubelita, Malaquita e Opala com +4s de duração ao usar essas tintas."},
