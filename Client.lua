@@ -1,0 +1,188 @@
+local Players=game:GetService("Players")
+local ReplicatedStorage=game:GetService("ReplicatedStorage")
+local UserInputService=game:GetService("UserInputService")
+local RunService=game:GetService("RunService")
+local MarketplaceService=game:GetService("MarketplaceService")
+local TweenService=game:GetService("TweenService")
+local player=Players.LocalPlayer
+local C=require(ReplicatedStorage:WaitForChild("ChromaticCatalog"))
+local remote=ReplicatedStorage:WaitForChild("ChromaticAction")
+local event=ReplicatedStorage:WaitForChild("ChromaticEvent")
+local world=workspace:WaitForChild("ChromaticWorld")
+local ui=player:WaitForChild("PlayerGui"):WaitForChild("ChromaticHUD")
+local stats=ui.Stats; local tools=ui.Tools; local panel=ui.Panel; local content=panel.Content
+local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={}}
+local mode,color,size=1,1,1
+local drawEnabled=true
+local erase=false
+local points=nil
+local preview=Instance.new("Folder",workspace); preview.Name="LocalStrokePreview"
+local bg=Color3.fromRGB(25,40,57); local card=Color3.fromRGB(42,66,82); local white=Color3.fromRGB(247,249,237); local lime=Color3.fromRGB(168,237,127); local muted=Color3.fromRGB(179,202,217)
+local function round(o,r) local c=Instance.new("UICorner",o); c.CornerRadius=UDim.new(0,r or 9) end
+local function button(parent,name,text,callback)
+    local b=Instance.new("TextButton"); b.Name=name; b.Text=text; b.Size=UDim2.new(1,0,0,42); b.BackgroundColor3=card; b.TextColor3=white; b.BorderSizePixel=0; b.Font=Enum.Font.GothamBold; b.TextSize=13; b.TextWrapped=true; round(b); b.Parent=parent; b.Activated:Connect(callback); return b
+end
+local function countStars() return player:GetAttribute("Stars") or 0 end
+local function unlocked(i) return countStars()>=C.Modes[i].stars end
+local function available(i) return profile.palette[tostring(i)] or (C.Colors[i].premium and player:GetAttribute("Premium")) end
+local function send(kind,arg) remote:FireServer(kind,arg) end
+local messageId=0
+local function toast(text)
+    messageId+=1; local id=messageId; ui.Toast.Text=text; ui.Toast.Visible=true; task.delay(3.5,function() if id==messageId then ui.Toast.Visible=false end end)
+end
+local function clearPreview() preview:ClearAllChildren() end
+local function stopStroke() points=nil; clearPreview() end
+local modeButtons={}
+local function refresh()
+    stats.Balance.Text=string.format("%d moedas   •   %d estrelas   •   Nv. %d",player:GetAttribute("Coins") or 0,countStars(),player:GetAttribute("Level") or 1)
+    local ink=player:GetAttribute("Ink") or 0; local cap=player:GetAttribute("InkMax") or 100
+    stats.Ink.Text=string.format("PIGMENTO   %d / %d",ink,cap); stats.Bar.Fill.Size=UDim2.fromScale(math.clamp(ink/cap,0,1),1)
+    local stageNumber=player:GetAttribute("Stage") or 1
+    local stage=C.Stages[stageNumber]
+    if stage then
+        local done=0
+        for j in stage.targets do
+            if world:GetAttribute("Stage_"..stageNumber.."_"..j) or (profile.stageTargets or {})[tostring(j)] then done+=1 end
+        end
+        stats.Mission.Text=string.format("FASE %d/%d  •  Marcas %d/%d",stageNumber,#C.Stages,done,#stage.targets)
+    else stats.Mission.Text="Campanha concluída! Explore e ajude." end
+    for i,b in modeButtons do b.BackgroundColor3=(mode==i and not erase) and C.Colors[color].color:Lerp(bg,.28) or card; b.Text=C.Modes[i].name..(unlocked(i) and "" or ("  "..C.Modes[i].stars.."★")) end
+    tools.Controls.Color.Text="Cor: "..C.Colors[color].name; tools.Controls.Color.BackgroundColor3=C.Colors[color].color:Lerp(bg,.24)
+    tools.Controls:FindFirstChild("Size").Text="Pincel: "..({"P","M","G"})[size]; tools.Controls.Draw.Text=drawEnabled and "Desenhar ON" or "Desenhar OFF"
+    tools.Controls.Erase.Text=erase and "Borracha ON" or "Borracha"
+    ui.Hint.Text=erase and "Toque na sua criação para apagar." or (drawEnabled and C.Modes[mode].description.." • arraste no mundo" or "Modo exploração • ative Desenhar para criar")
+end
+local function choose(i)
+    if not unlocked(i) then toast("Requer "..C.Modes[i].stars.." estrelas."); return end
+    stopStroke(); mode=i; erase=false; drawEnabled=true; refresh()
+end
+for i=1,#C.Modes do local b=tools.Modes:FindFirstChild("Mode"..i); modeButtons[i]=b; b.Activated:Connect(function() choose(i) end) end
+tools.Controls.Color.Activated:Connect(function() for _=1,#C.Colors do color=color%#C.Colors+1; if available(color) then break end end; refresh() end)
+tools.Controls:FindFirstChild("Size").Activated:Connect(function() size=size%#C.Sizes+1; refresh() end)
+tools.Controls.Draw.Activated:Connect(function() stopStroke(); drawEnabled=not drawEnabled; refresh() end)
+tools.Controls.Erase.Activated:Connect(function() stopStroke(); erase=not erase; drawEnabled=true; refresh() end)
+tools.Controls.Undo.Activated:Connect(function() send("undo") end)
+local current=nil
+local function clearRows() for _,v in content:GetChildren() do if v:IsA("GuiObject") then v:Destroy() end end end
+local function row(text,detail,callback,colorValue,buttonText)
+    local f=Instance.new("Frame"); f.Name="Item"; f.Size=UDim2.new(1,-8,0,callback and 93 or 58); f.BackgroundColor3=card; f.BorderSizePixel=0; round(f); f.Parent=content
+    local l=Instance.new("TextLabel",f); l.Text=text; l.Font=Enum.Font.GothamBold; l.TextSize=15; l.TextColor3=colorValue or white; l.BackgroundTransparency=1; l.TextXAlignment=Enum.TextXAlignment.Left; l.Size=UDim2.new(1,-20,0,24); l.Position=UDim2.fromOffset(10,4)
+    local d=Instance.new("TextLabel",f); d.Text=detail; d.TextSize=12; d.Font=Enum.Font.Gotham; d.TextColor3=muted; d.BackgroundTransparency=1; d.TextWrapped=true; d.TextXAlignment=Enum.TextXAlignment.Left; d.Size=UDim2.new(1,-20,0,27); d.Position=UDim2.fromOffset(10,27)
+    if callback then local b=button(f,"Action",buttonText or "Selecionar",callback); b.Size=UDim2.new(1,-20,0,32); b.Position=UDim2.fromOffset(10,57); b.BackgroundColor3=bg; return b end
+end
+local function updatePrice(b,id,infoType)
+    if id<=0 then return end
+    task.spawn(function()
+        local ok,info=pcall(function() return MarketplaceService:GetProductInfoAsync(id,infoType) end)
+        if ok and b.Parent then b.Text=info.IsForSale and tostring(info.PriceInRobux).." Robux" or "Indisponível"; b.Active=info.IsForSale end
+    end)
+end
+local function open(name)
+    stopStroke(); current=name; panel.Visible=true; panel.Title.Text=name; clearRows()
+    if name=="Ateliê" then
+        row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 55))
+        row("Nível aumenta o poder","A cada nível: +18 pigmentos, +1,1/s e +7s de duração, até o nível 25.")
+        for i,b in C.Brushes do row(b.name,string.format("Nv. %d • %d pigmentos • +%ds duração • %d moedas",b.level,C.Stats(player:GetAttribute("XP") or 0,i).capacity,C.Stats(player:GetAttribute("XP") or 0,i).durationBonus,b.price),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
+        for i,v in C.Colors do row(v.name,v.premium and "Pacote Aurora permanente" or (v.price.." moedas"),function() if available(i) then color=i; refresh(); panel.Visible=false; current=nil elseif not v.premium then send("buyColor",i) else toast("Disponível na loja Premium") end end,v.color,available(i) and "Usar tinta" or "Desbloquear") end
+    elseif name=="Galeria" then
+        row("Guardar último desenho","Até 12 projetos persistentes. Recrie a forma em outro local.",function() send("saveArt") end,lime,"Guardar")
+        for i,r in profile.gallery do local m=C.Modes[r.mode]; row(m.name.." • "..C.Colors[r.color].name,"Recria à sua frente com pigmento. Use em área livre.",function() send("placeArt",i); panel.Visible=false; current=nil end,white,"Recriar desenho "..i); row("Remover projeto "..i,"Libera espaço na coleção.",function() send("deleteArt",i) end,muted,"Excluir projeto") end
+        row("Reciclagem","Recicle a última criação no ateliê para receber moedas.")
+    elseif name=="Fases" then
+        local stageNumber=player:GetAttribute("Stage") or 1
+        local activeStage=player:GetAttribute("ActiveStage") or 1
+        for i,stage in C.Stages do
+            local done,stars=0,0
+            for j in stage.targets do
+                if world:GetAttribute("Stage_"..i.."_"..j) or (i==stageNumber and (profile.stageTargets or {})[tostring(j)]) then done+=1 end
+            end
+            for _,id in stage.stars do if profile.stars[tostring(id)] then stars+=1 end end
+            local status=i<stageNumber and "Concluída" or i==stageNumber and "Disponível" or "Bloqueada"
+            row(string.format("%d  •  %s",i,stage.name),string.format("%s • %d/%d marcas • %d/%d estrelas",status,done,#stage.targets,stars,#stage.stars),i<=stageNumber and function() send("stageTravel",i); panel.Visible=false; current=nil end or nil,i<=stageNumber and lime or muted,i==activeStage and "Voltar ao checkpoint" or "Viajar para fase")
+            if i==stageNumber then row(stage.description,"Ajude com uma marca, recolha suas estrelas e conclua com o grupo. +"..stage.reward.." moedas.") end
+        end
+        row("Estruturas temporárias",string.format("Estruturas %ds • tinta %ds • aviso nos últimos 8s.",player:GetAttribute("BuildDuration") or 55,player:GetAttribute("PaintDuration") or 24))
+        for i,m in C.Missions do local progress=m.metric=="stars" and countStars() or profile[m.metric] or 0; row(m.name,string.format("Missão bônus %d/%d • +%d moedas",math.min(progress,m.target),m.target,m.reward),nil,i<profile.mission and lime or white) end
+    elseif name=="Missões" then
+        for i,m in C.Missions do local progress=m.metric=="stars" and countStars() or profile[m.metric] or 0; row(m.name,string.format("%s  %d/%d  •  +%d moedas",i<profile.mission and "Concluída" or "Desafio",math.min(progress,m.target),m.target,m.reward),nil,i<profile.mission and lime or white) end
+        for i,m in C.Modes do row(m.name,"Desbloqueio com "..m.stars.." estrelas • "..m.description,nil,unlocked(i) and lime or muted) end
+    elseif name=="Loja" then
+        for _,p in C.Products do
+            local b=row(p.name,"Pacote fixo de moedas",function() if p.id>0 then MarketplaceService:PromptProductPurchase(player,p.id) else toast("Disponível após configuração da loja Roblox") end end,lime,p.price.." Robux")
+            updatePrice(b,p.id,Enum.InfoType.Product)
+        end
+        local b=row(C.Pass.name,C.Pass.description,function() if C.Pass.id>0 and not player:GetAttribute("Premium") then MarketplaceService:PromptGamePassPurchase(player,C.Pass.id) end end,Color3.fromRGB(255,204,96),player:GetAttribute("Premium") and "Já possui" or C.Pass.price.." Robux")
+        if not player:GetAttribute("Premium") then updatePrice(b,C.Pass.id,Enum.InfoType.GamePass) end
+    end
+end
+panel.Close.Activated:Connect(function() current=nil; panel.Visible=false end)
+for _,b in ui.Navigation:GetChildren() do if b:IsA("TextButton") then b.Activated:Connect(function() if panel.Visible and current==b.Text then panel.Visible=false; current=nil else open(b.Text) end end) end end
+local function ray(screenPos)
+    local camera=workspace.CurrentCamera; local cast=camera:ViewportPointToRay(screenPos.X,screenPos.Y)
+    local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Exclude; params.FilterDescendantsInstances={player.Character,preview}; params.RespectCanCollide=false
+    local hit=workspace:Raycast(cast.Origin,cast.Direction*200,params)
+    if mode==4 and points then local y=points[1].Y; if math.abs(cast.Direction.Y)>.01 then local t=(y-cast.Origin.Y)/cast.Direction.Y; if t>0 then return cast.Origin+cast.Direction*t,hit end end end
+    if hit and (hit.Instance:IsDescendantOf(world.Islands) or hit.Instance:IsDescendantOf(world.Creations)) then return hit.Position,hit end
+    return nil,hit
+end
+local function addPoint(pos)
+    local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if not root or (pos-root.Position).Magnitude>75 or #points>=25 then return end
+    local last=points[#points]; if last then
+        local len=(pos-last).Magnitude; if len<1.5 or len>14 then return end
+        local p=Instance.new("Part"); p.Name="Preview"; p.Size=Vector3.new(C.Sizes[size],.12,len+.5); p.CFrame=CFrame.lookAt((last+pos)/2+Vector3.new(0,.16,0),(last+pos)/2+Vector3.new(0,.16,0)+(pos-last)); p.Color=C.Colors[color].color; p.Transparency=.24; p.Material=Enum.Material.Neon; p.CanCollide=false; p.CanQuery=false; p.CanTouch=false; p.Anchored=true; p.Parent=preview
+    end
+    table.insert(points,pos)
+end
+local activeInput=nil
+UserInputService.InputBegan:Connect(function(input,processed)
+    if processed or panel.Visible then return end
+    local k=input.KeyCode
+    if k.Value>=Enum.KeyCode.One.Value and k.Value<=Enum.KeyCode.Six.Value then choose(k.Value-Enum.KeyCode.One.Value+1); return end
+    if k==Enum.KeyCode.Z then send("undo"); return elseif k==Enum.KeyCode.X then erase=not erase; refresh(); return end
+    if not drawEnabled or (input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch) then return end
+    local at=Vector2.new(input.Position.X,input.Position.Y); local pos,hit=ray(at)
+    if erase then if hit then local m=hit.Instance:FindFirstAncestorOfClass("Model"); if m and m.Parent==world.Creations then send("erase",m) end end; return end
+    if not pos then return end
+    stopStroke(); activeInput=input; points={}; addPoint(pos)
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if not points then return end
+    if input.UserInputType==Enum.UserInputType.MouseMovement or input==activeInput then local p=ray(Vector2.new(input.Position.X,input.Position.Y)); if p then addPoint(p) end end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input~=activeInput or not points then return end
+    local final=points; activeInput=nil; stopStroke()
+    if #final==1 then local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if root then table.insert(final,final[1]+root.CFrame.LookVector*1.6*Vector3.new(1,0,1)) end end
+    if #final>=2 then send("draw",{mode=mode,color=color,size=size,points=final}) end
+end)
+local function hideStars() for _,s in world.Stars:GetChildren() do local found=profile.stars[tostring(s:GetAttribute("StarId") or tonumber(s.Name:match("%d+$")))]; s.LocalTransparencyModifier=found and 1 or 0; local g=s:FindFirstChildOfClass("BillboardGui"); if g then g.Enabled=not found end; local l=s:FindFirstChildOfClass("PointLight"); if l then l.Enabled=not found end end end
+event.OnClientEvent:Connect(function(kind,a,b)
+    if kind=="Profile" then profile=a; refresh(); hideStars(); if current then open(current) end
+    elseif kind=="Toast" then toast(a)
+    elseif kind=="Created" then toast(C.Modes[b].name.." criada!")
+    elseif kind=="Star" then hideStars()
+    elseif kind=="Bounce" then
+        local character=player.Character
+        local root=character and character:FindFirstChild("HumanoidRootPart")
+        local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+        if root and humanoid and typeof(a)=="Instance" and a:IsA("BasePart") and (root.Position-a.Position).Magnitude<=a.Size.Magnitude+8 then
+            local velocity=root.AssemblyLinearVelocity
+            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+            root.AssemblyLinearVelocity=Vector3.new(velocity.X,72,velocity.Z)
+        end
+    end
+end)
+player.AttributeChanged:Connect(refresh)
+world.AttributeChanged:Connect(function(key)
+    if key:sub(1,6)=="Stage_" then
+        refresh()
+        if current=="Fases" then open(current) end
+    end
+end)
+local function layout()
+    local v=workspace.CurrentCamera.ViewportSize; local scale=math.clamp(math.min(v.X/850,v.Y/490),.66,1)
+    tools.Scale.Scale=scale; stats.Scale.Scale=scale; ui.Navigation.Scale.Scale=scale
+    ui.Navigation.AnchorPoint=Vector2.zero; ui.Navigation.Position=UDim2.fromOffset(14,18+126*scale)
+end
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout); layout()
+refresh(); send("sync"); task.delay(2,function() send("sync") end)

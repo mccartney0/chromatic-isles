@@ -1,0 +1,9 @@
+*.lock
+*.rbxl.lock
+*.rbxlx.lock
+*.tmp
+*.autosave
+Thumbs.db
+Desktop.ini
+
+Chromatic Isles.rbxlx

@@ -1,0 +1,146 @@
+{
+  "experienceId": 10792822679,
+  "placeId": 83164753714467,
+  "assets": {
+    "PrismTree": {
+      "source": "PrismTree.glb",
+      "meshes": [
+        {
+          "color": "SeaGlass",
+          "meshId": "rbxassetid://118752650631483",
+          "name": "Canopy0"
+        },
+        {
+          "color": "Sky",
+          "meshId": "rbxassetid://107943725951443",
+          "name": "Canopy1"
+        },
+        {
+          "color": "Amethyst",
+          "meshId": "rbxassetid://71133856265383",
+          "name": "Canopy2"
+        },
+        {
+          "color": "Gold",
+          "meshId": "rbxassetid://130163487691390",
+          "name": "Canopy3"
+        },
+        {
+          "color": "DeepTeal",
+          "meshId": "rbxassetid://74043926219674",
+          "name": "Base"
+        },
+        {
+          "color": "Sand",
+          "meshId": "rbxassetid://109190175929652",
+          "name": "Trunk"
+        }
+      ]
+    },
+    "ArtistBeacon": {
+      "source": "ArtistBeacon.glb",
+      "meshes": [
+        {
+          "color": "Amethyst",
+          "meshId": "rbxassetid://91555095975419",
+          "name": "Cap"
+        },
+        {
+          "color": "Gold",
+          "meshId": "rbxassetid://110492192413164",
+          "name": "Core"
+        },
+        {
+          "color": "SeaGlass",
+          "meshId": "rbxassetid://138363531939308",
+          "name": "Fin0"
+        },
+        {
+          "color": "SeaGlass",
+          "meshId": "rbxassetid://112859126564136",
+          "name": "Fin1"
+        },
+        {
+          "color": "SeaGlass",
+          "meshId": "rbxassetid://108039125952621",
+          "name": "Fin2"
+        },
+        {
+          "color": "DeepTeal",
+          "meshId": "rbxassetid://98430305936981",
+          "name": "Plinth"
+        },
+        {
+          "color": "Sand",
+          "meshId": "rbxassetid://135341326309102",
+          "name": "Stem"
+        }
+      ]
+    },
+    "PigmentFountain": {
+      "source": "PigmentFountain.glb",
+      "meshes": [
+        {
+          "color": "Sky",
+          "meshId": "rbxassetid://92569408179244",
+          "name": "Jet2"
+        },
+        {
+          "color": "SeaGlass",
+          "meshId": "rbxassetid://87223880716758",
+          "name": "Basin"
+        },
+        {
+          "color": "Sand",
+          "meshId": "rbxassetid://108838772677581",
+          "name": "Column"
+        },
+        {
+          "color": "Gold",
+          "meshId": "rbxassetid://82023969853240",
+          "name": "Jet4"
+        },
+        {
+          "color": "DeepTeal",
+          "meshId": "rbxassetid://80102166485372",
+          "name": "Plinth"
+        },
+        {
+          "color": "Gold",
+          "meshId": "rbxassetid://90248486047690",
+          "name": "Prism"
+        },
+        {
+          "color": "Sky",
+          "meshId": "rbxassetid://126079450149758",
+          "name": "Water"
+        },
+        {
+          "color": "Coral",
+          "meshId": "rbxassetid://123347138413474",
+          "name": "Jet0"
+        },
+        {
+          "color": "Gold",
+          "meshId": "rbxassetid://129681912200586",
+          "name": "Jet1"
+        },
+        {
+          "color": "Coral",
+          "meshId": "rbxassetid://115984518409411",
+          "name": "Jet3"
+        },
+        {
+          "color": "Sky",
+          "meshId": "rbxassetid://84728380982951",
+          "name": "Jet5"
+        }
+      ]
+    }
+  },
+  "placed": {
+    "PrismTree": 24,
+    "PigmentFountain": 1,
+    "ArtistBeacon": 4
+  }
+}

@@ -1,0 +1,88 @@
+local DSS=game:GetService("DataStoreService")
+local RunService=game:GetService("RunService")
+local Profiles={Data={}, Busy={}}
+local live=not RunService:IsStudio() and game.GameId~=0
+local store=live and DSS:GetDataStore("ChromaticIslesProfiles_v1")
+local rank=live and DSS:GetOrderedDataStore("ChromaticIslesXP_v1")
+local session=game.JobId
+local function defaults()
+    return {coins=150,xp=0,stars={},palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,strokes=0,builds=0,sold=0,mission=1,stage=1,stageTargets={},receipts={},gallery={}}
+end
+local function copy(t)
+    local out={}; for k,v in t do out[k]=type(v)=="table" and copy(v) or v end; return out
+end
+local function merge(data)
+    if type(data)~="table" then return defaults() end
+    for k,v in defaults() do if type(data[k])~=type(v) then data[k]=v end end
+    return data
+end
+-- Merge durable grants that may have committed even when a server request timed out.
+-- Receipt amounts let later saves recover the credit without repeating a grant.
+local function reconcileReceipts(data, durable)
+    for id,amount in durable or {} do
+        if not data.receipts[id] then
+            if type(amount)=="number" then data.coins+=amount end
+            data.receipts[id]=amount
+        end
+    end
+end
+function Profiles.Load(player)
+    if not live then Profiles.Data[player]=defaults(); return true end
+    for attempt=1,3 do
+        local ok,data=pcall(function()
+            return store:UpdateAsync("User_"..player.UserId,function(old)
+                if type(old)=="table" and old.session and old.session~=session and (old.lease or 0)>os.time() then return nil end
+                local value=merge(old); value.session=session; value.lease=os.time()+180
+                return value,{player.UserId}
+            end)
+        end)
+        if ok and data then Profiles.Data[player]=data; return true end
+        task.wait(attempt)
+    end
+    return false
+end
+function Profiles.Save(player,release)
+    if not Profiles.Data[player] then return false end
+    if not live then return true end
+    while Profiles.Busy[player] do task.wait(.1) end
+    Profiles.Busy[player]=true
+    local data=Profiles.Data[player]; if not data then Profiles.Busy[player]=nil; return false end
+    local snapshot=copy(data); snapshot.session=not release and session or nil; snapshot.lease=release and 0 or os.time()+180
+    local ok,result=pcall(function()
+        return store:UpdateAsync("User_"..player.UserId,function(old)
+            if not old or old.session~=session then return nil end
+            local value=copy(snapshot)
+            reconcileReceipts(value,old.receipts)
+            return value,{player.UserId}
+        end)
+    end)
+    if ok and result then reconcileReceipts(data,result.receipts) end
+    Profiles.Busy[player]=nil
+    if ok and result then pcall(function() rank:UpdateAsync(tostring(player.UserId),function(old) return math.max(old or 0,snapshot.xp) end) end) end
+    return ok and result~=nil
+end
+function Profiles.Receipt(player,id,amount)
+    if not live or not Profiles.Data[player] then return false end
+    while Profiles.Busy[player] do task.wait(.1) end
+    local data=Profiles.Data[player]; if not data then return false end
+    Profiles.Busy[player]=true
+    local snapshot=copy(data)
+    local ok,result=pcall(function()
+        return store:UpdateAsync("User_"..player.UserId,function(old)
+            if not old or old.session~=session then return nil end
+            local value=copy(snapshot)
+            reconcileReceipts(value,old.receipts)
+            if not value.receipts[id] then value.coins+=amount; value.receipts[id]=amount end
+            value.session=session; value.lease=os.time()+180
+            return value,{player.UserId}
+        end)
+    end)
+    if ok and result then reconcileReceipts(data,result.receipts) end
+    Profiles.Busy[player]=nil
+    return ok and result~=nil
+end
+function Profiles.Release(player)
+    for i=1,3 do if Profiles.Save(player,true) then break end; task.wait(i) end
+    Profiles.Data[player]=nil
+end
+return Profiles
