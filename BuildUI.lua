@@ -18,8 +18,8 @@ label(stats,"Balance","150 moedas   •   0 estrelas   •   Nv. 1",UDim2.fromOf
 label(stats,"Ink","PIGMENTO   100 / 100",UDim2.fromOffset(296,21),UDim2.fromOffset(13,60),13,muted)
 local bar=frame(stats,"Bar",UDim2.fromOffset(296,8),UDim2.fromOffset(13,82),card); frame(bar,"Fill",UDim2.fromScale(1,1),UDim2.new(),lime)
 label(stats,"Mission","Primeiro traço  0/1",UDim2.fromOffset(296,28),UDim2.fromOffset(13,92),13,white)
-local nav=frame(gui,"Navigation",UDim2.fromOffset(485,48),UDim2.fromOffset(14,144)); scale(nav)
-for i,n in {"Ateliê","Melhorias","Galeria","Fases","Renasc.","Loja"} do button(nav,"Tab"..i,n,UDim2.fromOffset(75,36),UDim2.fromOffset(6+(i-1)*80,6)) end
+local nav=frame(gui,"Navigation",UDim2.fromOffset(565,48),UDim2.fromOffset(14,144)); scale(nav)
+for i,n in {"Ateliê","Melhorias","Mochila","Galeria","Fases","Renasc.","Loja"} do button(nav,"Tab"..i,n,UDim2.fromOffset(75,36),UDim2.fromOffset(6+(i-1)*80,6)) end
 local tools=frame(gui,"Tools",UDim2.fromOffset(558,103),UDim2.new(.5,0,1,-12)); tools.AnchorPoint=Vector2.new(.5,1); scale(tools)
 local modes=frame(tools,"Modes",UDim2.fromOffset(546,46),UDim2.fromOffset(6,5),bg); modes.BackgroundTransparency=1
 for i,n in {"Tinta","Estrutura","Rampa","Ponte","Escultura","Impulso"} do button(modes,"Mode"..i,n,UDim2.fromOffset(85,42),UDim2.fromOffset((i-1)*91,1)) end

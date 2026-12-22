@@ -6,7 +6,7 @@ local store=live and DSS:GetDataStore("ChromaticIslesProfiles_v1")
 local rank=live and DSS:GetOrderedDataStore("ChromaticIslesXP_v1")
 local session=game.JobId
 local function defaults()
-    return {coins=150,xp=0,stars={},palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,strokes=0,builds=0,sold=0,mission=1,stage=1,artistBag=true,rebirths=0,lifetimeXP=0,stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}},receipts={},gallery={}}
+    return {coins=150,xp=0,stars={},palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,strokes=0,builds=0,sold=0,mission=1,stage=1,artistBag=true,rebirths=0,lifetimeXP=0,stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}},inventory={},loot={},pickupTimes={},trials={},fixerReady=false,diluentUses=0,receipts={},gallery={}}
 end
 local function copy(t)
     local out={}; for k,v in t do out[k]=type(v)=="table" and copy(v) or v end; return out
@@ -21,6 +21,7 @@ local function merge(data)
         data.upgrades[old]=nil; data.equipped[old]=nil
     end
     data.rebirths=math.clamp(math.floor(data.rebirths),0,10)
+    data.diluentUses=math.clamp(math.floor(data.diluentUses),0,3)
     data.lifetimeXP=math.max(data.lifetimeXP,data.xp)
     for _,category in {"Reservoir","Resin","Mixer"} do
         if type(data.upgrades[category])~="table" then data.upgrades[category]={["1"]=true} end
@@ -28,13 +29,21 @@ local function merge(data)
     end
     return data
 end
--- Merge durable grants that may have committed even when a server request timed out.
--- Receipt amounts let later saves recover the credit without repeating a grant.
-local function reconcileReceipts(data, durable)
-    for id,amount in durable or {} do
+-- Preserve legacy numeric coin receipts and recover durable kit grants after retries.
+local function grantReceipt(data,grant)
+    if type(grant)=="number" then
+        data.coins+=grant
+    elseif type(grant)=="table" then
+        for key,amount in grant.inventory or {} do
+            data.inventory[key]=(data.inventory[key] or 0)+amount
+        end
+    end
+end
+local function reconcileReceipts(data,durable)
+    for id,grant in durable or {} do
         if not data.receipts[id] then
-            if type(amount)=="number" then data.coins+=amount end
-            data.receipts[id]=amount
+            grantReceipt(data,grant)
+            data.receipts[id]=grant
         end
     end
 end
@@ -84,7 +93,7 @@ function Profiles.Receipt(player,id,amount)
             if not old or old.session~=session then return nil end
             local value=copy(snapshot)
             reconcileReceipts(value,old.receipts)
-            if not value.receipts[id] then value.coins+=amount; value.receipts[id]=amount end
+            if not value.receipts[id] then grantReceipt(value,amount); value.receipts[id]=amount end
             value.session=session; value.lease=os.time()+180
             return value,{player.UserId}
         end)

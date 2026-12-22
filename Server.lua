@@ -5,6 +5,7 @@ local RunService=game:GetService("RunService")
 local HttpService=game:GetService("HttpService")
 local Catalog=require(ReplicatedStorage.ChromaticCatalog)
 local Profiles=require(script.Parent.ChromaticProfiles)
+local Challenges=require(script.Parent.ChromaticChallenges)
 local world=workspace.ChromaticWorld
 local creations=world.Creations
 local action=ReplicatedStorage.ChromaticAction
@@ -33,10 +34,10 @@ local function sync(player)
     local previousCapacity=player:GetAttribute("InkMax") or stats.capacity
     if stats.capacity>previousCapacity and Catalog.Level(p.xp)>(player:GetAttribute("Level") or 1) then s.ink+=stats.capacity-previousCapacity end
     s.ink=math.min(s.ink,stats.capacity)
-    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,2,p.equipped,p.rebirths,s.passes),PaintDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,1,p.equipped,p.rebirths,s.passes),Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
+    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,2,p.equipped,p.rebirths,s.passes),PaintDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,1,p.equipped,p.rebirths,s.passes),Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,FixerReady=p.fixerReady,DiluentUses=p.diluentUses,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
     for _,pass in Catalog.Passes do player:SetAttribute(pass.key,s.passes[pass.key]==true) end
     local ls=player:FindFirstChild("leaderstats"); if ls then ls.Stars.Value=stars; ls.Level.Value=Catalog.Level(p.xp); ls.Rebirths.Value=p.rebirths end
-    event:FireClient(player,"Profile",{palette=p.palette,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag})
+    event:FireClient(player,"Profile",{palette=p.palette,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag,inventory=p.inventory,loot=p.loot,trials=p.trials,pickupTimes=p.pickupTimes})
 end
 local function earnXP(p,amount)
     local gained=math.max(1,math.floor(amount*(1+p.rebirths*Catalog.Rebirth.xpBonus)+.5))
@@ -95,7 +96,7 @@ local function travel(player,stageIndex)
     local p,s=Profiles.Data[player],runtime[player]
     local stage=Catalog.Stages[stageIndex]
     if not p or not s or not stage or not Catalog.CanTravel(stageIndex,p.stage,p.rebirths) then return end
-    s.activeStage=stageIndex; s.checkpoint=nil; s.checkpointIndex=0; player:SetAttribute("RouteCheckpoint",0)
+    s.activeStage=stageIndex; s.checkpoint=nil; s.checkpointIndex=0; player:SetAttribute("RouteCheckpoint",0); Challenges.Cancel(player,s)
     local root=characterRoot(player)
     if root then
         root.CFrame=CFrame.new(stage.spawn)
@@ -223,6 +224,7 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
     local m=Instance.new("Model"); m.Name="Creation_"..HttpService:GenerateGUID(false); m:SetAttribute("Owner",player.UserId); m:SetAttribute("Mode",mode); m:SetAttribute("Salvage",restored and 0 or math.max(1,math.floor(cost*.35)))
     m:SetAttribute("ColorIndex",colorIndex); m:SetAttribute("BrushSize",size)
     local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped,p.rebirths,s.passes)*setting("creationDurationMultiplier",1,.5,2)
+    if p.fixerReady then duration+=Catalog.Consumables.Fixer.duration end
     m:SetAttribute("ExpiresAt",workspace:GetServerTimeNow()+duration)
     local segments={}; local material=Catalog.Colors[colorIndex].material
     local total=0; for i=2,#points do total+=(points[i]-points[i-1]).Magnitude end
@@ -243,6 +245,8 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
     end
     if #segments==0 then m:Destroy(); return false end
     m.PrimaryPart=segments[1]
+    if p.fixerReady then p.fixerReady=false end
+    if p.diluentUses>0 then p.diluentUses-=1 end
     local warning=Instance.new("BillboardGui")
     warning.Name="ExpiryWarning"; warning.Size=UDim2.fromOffset(100,30); warning.StudsOffset=Vector3.new(0,3,0)
     warning.AlwaysOnTop=true; warning.MaxDistance=55; warning.Enabled=false; warning.Parent=m.PrimaryPart
@@ -290,7 +294,9 @@ local function draw(player,payload,restored)
         elseif math.abs(v.Y-points[1].Y)>1.5 then return end
     end
     if total>110 then return end
-    local cost=math.ceil(math.max(4,total*.6*Catalog.Modes[mode].cost*size))
+    local baseCost=total*.6*Catalog.Modes[mode].cost*size
+    if p.diluentUses>0 then baseCost*=1-Catalog.Consumables.Diluent.discount end
+    local cost=math.ceil(math.max(4,baseCost))
     if s.ink<cost then message(player,"Tinta insuficiente. Aguarde a recarga."); return end
     build(player,mode,color,size,points,cost,restored)
 end
@@ -345,6 +351,7 @@ task.spawn(function() while task.wait(.25) do
         if removed then player:SetAttribute("Creations",#s.models) end
         local root=characterRoot(player)
         if not root then continue end
+        Challenges.UpdatePlayer(player,p,s,root)
         local stage=Catalog.Stages[s.activeStage]
         if stage.route then
             for i,platform in stage.route do
@@ -404,6 +411,32 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         p.equipped[arg.category]=arg.index
         applyEquipment(player); sync(player); message(player,item.name.." equipado")
     elseif kind=="brush" and validIndex(arg,#Catalog.Brushes) then local b=Catalog.Brushes[arg]; if not p.brushes[tostring(arg)] then if Catalog.Level(p.xp)<b.level then return end; if p.coins<b.price then return end; p.coins-=b.price; p.brushes[tostring(arg)]=true end; p.brush=arg; sync(player)
+    elseif kind=="buyConsumable" and type(arg)=="string" then
+        local item=Catalog.Consumables[arg]
+        if not item then return end
+        if p.coins<item.price then message(player,"Moedas insuficientes."); return end
+        p.coins-=item.price; p.inventory[arg]=(p.inventory[arg] or 0)+1
+        sync(player); message(player,item.name.." guardado na mochila.")
+    elseif kind=="useConsumable" and type(arg)=="string" then
+        local item=Catalog.Consumables[arg]
+        if not item or (p.inventory[arg] or 0)<1 then return end
+        if arg=="Fixer" then
+            if p.fixerReady then message(player,"Já há um fixador preparado."); return end
+            p.fixerReady=true
+        elseif arg=="Diluent" then
+            if p.diluentUses>0 then message(player,"Ainda há criações com diluente."); return end
+            p.diluentUses=item.uses
+        elseif arg=="Refill" then
+            local max=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths,s.passes).capacity
+            if s.ink>=max then message(player,"Seu pigmento já está cheio."); return end
+            s.ink=math.min(max,s.ink+item.amount)
+        end
+        p.inventory[arg]-=1; sync(player); message(player,item.name.." utilizado.")
+    elseif kind=="sellLoot" and type(arg)=="string" then
+        local item=Catalog.Loot[arg]; local amount=p.loot[arg] or 0
+        if not item or amount<=0 then return end
+        p.coins+=amount*item.value; p.loot[arg]=0
+        sync(player); message(player,"Materiais vendidos: +"..(amount*item.value).." moedas")
     elseif kind=="toggleBag" and s.passes.PassBag then
         p.artistBag=not p.artistBag; applyEquipment(player); sync(player)
     elseif kind=="saveArt" then
@@ -420,6 +453,7 @@ action.OnServerEvent:Connect(function(player,kind,arg)
     elseif kind=="deleteArt" and validIndex(arg,#p.gallery) then table.remove(p.gallery,arg); sync(player)
     end
 end)
+Challenges.Start(runtime,Profiles,sync,earnXP,characterRoot,message,event)
 for _,node in world.PigmentNodes:GetChildren() do
     node.Prompt.Triggered:Connect(function(player)
         local p,s=Profiles.Data[player],runtime[player]
@@ -439,7 +473,7 @@ end
 world.Props.Recycler.RecyclePrompt.Triggered:Connect(function(player) local s=runtime[player]; local root=characterRoot(player); if s and root and (root.Position-world.Props.Recycler.Position).Magnitude<=15 then reclaim(player,s.models[#s.models]) end end)
 MarketplaceService.ProcessReceipt=function(info)
     local player=Players:GetPlayerByUserId(info.PlayerId); if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
-    for _,product in Catalog.Products do if product.id>0 and product.id==info.ProductId then if Profiles.Receipt(player,tostring(info.PurchaseId),product.amount) then sync(player); return Enum.ProductPurchaseDecision.PurchaseGranted end; break end end
+    for _,product in Catalog.Products do if product.id>0 and product.id==info.ProductId then if Profiles.Receipt(player,tostring(info.PurchaseId),product.amount or {inventory=product.inventory}) then sync(player); return Enum.ProductPurchaseDecision.PurchaseGranted end; break end end
     return Enum.ProductPurchaseDecision.NotProcessedYet
 end
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player,id,bought)

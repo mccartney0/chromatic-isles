@@ -9,9 +9,10 @@ local C=require(ReplicatedStorage:WaitForChild("ChromaticCatalog"))
 local remote=ReplicatedStorage:WaitForChild("ChromaticAction")
 local event=ReplicatedStorage:WaitForChild("ChromaticEvent")
 local world=workspace:WaitForChild("ChromaticWorld")
+local pickupFolder=world:WaitForChild("WorldPickups")
 local ui=player:WaitForChild("PlayerGui"):WaitForChild("ChromaticHUD")
 local stats=ui.Stats; local tools=ui.Tools; local panel=ui.Panel; local content=panel.Content
-local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}}}
+local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},inventory={},loot={},trials={},pickupTimes={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}}}
 local mode,color,size=1,1,1
 local drawEnabled=true
 local erase=false
@@ -61,7 +62,16 @@ local function refresh()
     tools.Controls.Color.Text="Cor: "..C.Colors[color].name; tools.Controls.Color.BackgroundColor3=C.Colors[color].color:Lerp(bg,.24)
     tools.Controls:FindFirstChild("Size").Text="Pincel: "..({"P","M","G"})[size]; tools.Controls.Draw.Text=drawEnabled and "Desenhar ON" or "Desenhar OFF"
     tools.Controls.Erase.Text=erase and "Borracha ON" or "Borracha"
-    ui.Hint.Text=erase and "Toque na sua criação para apagar." or (drawEnabled and C.Modes[mode].description.." • arraste no mundo" or "Modo exploração • ative Desenhar para criar")
+    if player:GetAttribute("TrialActive") then
+        ui.Hint.Text=string.format("CIRCUITO  %ds  •  %d/%d",player:GetAttribute("TrialRemaining") or 0,player:GetAttribute("TrialProgress") or 0,player:GetAttribute("TrialTotal") or 0)
+        ui.Hint.TextColor3=Color3.fromRGB(146,237,255)
+    else
+        local buffs=player:GetAttribute("FixerReady") and " • Fixador pronto" or ""
+        local uses=player:GetAttribute("DiluentUses") or 0
+        if uses>0 then buffs..=" • Diluente "..uses end
+        ui.Hint.Text=(erase and "Toque na sua criação para apagar." or (drawEnabled and C.Modes[mode].description.." • arraste no mundo" or "Modo exploração • ative Desenhar para criar"))..buffs
+        ui.Hint.TextColor3=white
+    end
 end
 local function choose(i)
     if not unlocked(i) then toast("Requer "..C.Modes[i].stars.." estrelas."); return end
@@ -129,6 +139,19 @@ local function open(name)
         row("Nebulosa de Tinta","Renascimento 3 • fases 13 e 14")
         row("Cordilheira dos Ventos","Renascimento 4 • fases 15 e 16")
         row("Coroa Celestial","Renascimento 5 • fases 17 e 18")
+    elseif name=="Mochila" then
+        row("Consumíveis de pintura","Use os itens coletados ou compre unidades com suas moedas.",nil,lime)
+        for _,key in {"Fixer","Refill","Diluent"} do
+            local item=C.Consumables[key];local amount=profile.inventory[key] or 0
+            row(item.name.." • "..amount.." un.",item.description,amount>0 and function() send("useConsumable",key) end or nil,item.color,"Usar")
+            row("Comprar "..item.name,item.price.." moedas",function() send("buyConsumable",key) end,white,"Comprar 1")
+        end
+        row("Materiais coletados","Venda materiais encontrados nas fases por moedas.",nil,lime)
+        for _,key in {"PrismDust","AmberFragment","SkyRelic"} do
+            local item=C.Loot[key];local amount=profile.loot[key] or 0
+            row(item.name.." • "..amount.." un.",string.format("%d moedas/unidade • total %d",item.value,item.value*amount),amount>0 and function()send("sellLoot",key)end or nil,item.color,"Vender todos")
+        end
+        row("Kits de Robux","Kits de conteúdo fixo disponíveis na Loja.")
     elseif name=="Galeria" then
         row("Guardar último desenho",string.format("%d/%d projetos persistentes. Recrie a forma em outro local.",#profile.gallery,player:GetAttribute("GalleryCapacity") or 12),function() send("saveArt") end,lime,"Guardar")
         for i,r in profile.gallery do local m=C.Modes[r.mode]; row(m.name.." • "..C.Colors[r.color].name,"Recria à sua frente com pigmento. Use em área livre.",function() send("placeArt",i); panel.Visible=false; current=nil end,white,"Recriar desenho "..i); row("Remover projeto "..i,"Libera espaço na coleção.",function() send("deleteArt",i) end,muted,"Excluir projeto") end
@@ -153,6 +176,11 @@ local function open(name)
             local status=rebirths<(stage.rebirth or 0) and "Requer R"..stage.rebirth or i<stageNumber and "Concluída" or i==stageNumber and "Disponível" or "Bloqueada"
             row(string.format("%d  •  %s",i,stage.name),string.format("%s • %d/%d marcas • %d/%d estrelas",status,done,#stage.targets,stars,#stage.stars),canTravel and function() send("stageTravel",i); panel.Visible=false; current=nil end or nil,canTravel and lime or muted,i==activeStage and "Voltar ao checkpoint" or "Viajar para fase")
             if i==stageNumber then
+                local names={}
+                for _,kind in C.HazardPatterns[i] do table.insert(names,C.HazardNames[kind]) end
+                if #names>0 then row("Armadilhas",table.concat(names," • ")..". Desvie para preservar pigmento.",nil,Color3.fromRGB(255,171,111)) end
+                local best=profile.trials[tostring(i)]
+                row("Circuito cronometrado",string.format("Limite %ds • prêmio %d moedas • recorde %s",C.TrialDuration(i),C.TrialReward(i),best and best.."s" or "—"),nil,lime)
                 row(stage.description,"Ajude com uma marca, recolha suas estrelas e conclua com o grupo. +"..stage.reward.." moedas.")
                 if stage.recipes then
                     for j,recipe in stage.recipes do
@@ -168,7 +196,7 @@ local function open(name)
         for i,m in C.Modes do row(m.name,"Desbloqueio com "..m.stars.." estrelas • "..m.description,nil,unlocked(i) and lime or muted) end
     elseif name=="Loja" then
         for _,p in C.Products do
-            local b=row(p.name,"Pacote fixo de moedas",function() if p.id>0 then MarketplaceService:PromptProductPurchase(player,p.id) else toast("Disponível após configuração da loja Roblox") end end,lime,p.price.." Robux")
+            local b=row(p.name,p.description or "Pacote fixo de moedas",function() if p.id>0 then MarketplaceService:PromptProductPurchase(player,p.id) else toast("Disponível após configuração da loja Roblox") end end,lime,p.price.." Robux")
             updatePrice(b,p.id,Enum.InfoType.Product)
         end
         for _,pass in C.Passes do
@@ -220,11 +248,26 @@ UserInputService.InputEnded:Connect(function(input)
     if #final==1 then local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if root then table.insert(final,final[1]+root.CFrame.LookVector*1.6*Vector3.new(1,0,1)) end end
     if #final>=2 then send("draw",{mode=mode,color=color,size=size,points=final}) end
 end)
+local function updatePickupVisuals()
+    local now=workspace:GetServerTimeNow()
+    for _,group in pickupFolder:GetChildren() do
+        for _,node in group:GetChildren() do
+            local hidden=(profile.pickupTimes[node.Name] or 0)>now
+            node.LocalTransparencyModifier=hidden and 1 or 0
+            local gui=node:FindFirstChildOfClass("BillboardGui"); if gui then gui.Enabled=not hidden end
+        end
+    end
+end
 local function hideStars() for _,s in world.Stars:GetChildren() do local found=profile.stars[tostring(s:GetAttribute("StarId") or tonumber(s.Name:match("%d+$")))]; s.LocalTransparencyModifier=found and 1 or 0; local g=s:FindFirstChildOfClass("BillboardGui"); if g then g.Enabled=not found end; local l=s:FindFirstChildOfClass("PointLight"); if l then l.Enabled=not found end end end
 event.OnClientEvent:Connect(function(kind,a,b)
-    if kind=="Profile" then profile=a; refresh(); hideStars(); if current then open(current) end
+    if kind=="Profile" then profile=a; refresh(); hideStars(); updatePickupVisuals(); if current then open(current) end
     elseif kind=="Toast" then toast(a)
     elseif kind=="Created" then toast(C.Modes[b].name.." criada!")
+    elseif kind=="Pickup" then
+        if typeof(a)=="Instance" then profile.pickupTimes[a.Name]=b;updatePickupVisuals() end
+    elseif kind=="HazardPush" then
+        local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if root and typeof(a)=="Vector3" then root.AssemblyLinearVelocity=a end
     elseif kind=="Star" then hideStars()
     elseif kind=="Bounce" then
         local character=player.Character
@@ -250,4 +293,5 @@ local function layout()
     ui.Navigation.AnchorPoint=Vector2.zero; ui.Navigation.Position=UDim2.fromOffset(14,18+126*scale)
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout); layout()
+task.spawn(function() while task.wait(1) do updatePickupVisuals() end end)
 refresh(); send("sync"); task.delay(2,function() send("sync") end)

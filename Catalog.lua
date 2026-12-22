@@ -205,7 +205,35 @@ C.Stages = {
     },
 }
 function C.TargetMode(stage,index) return stage.targetModes and stage.targetModes[index] or stage.mode end
-C.Products = {{id=3750067311, name="1.500 moedas", amount=1500, price=49},{id=3750067316,name="5.000 moedas",amount=5000,price=149}}
+C.Consumables = {
+    Fixer={name="Fixador de Estruturas",price=120,description="+25 segundos na próxima criação",duration=25,color=Color3.fromRGB(226,153,255)},
+    Refill={name="Recarga de Pigmento",price=85,description="Recupera até 60 pigmentos imediatamente",amount=60,color=Color3.fromRGB(99,230,220)},
+    Diluent={name="Diluente Econômico",price=150,description="25% menos pigmento nas próximas 3 criações",uses=3,discount=.25,color=Color3.fromRGB(255,204,93)},
+}
+C.Loot = {
+    PrismDust={name="Pó Prisma",value=15,color=Color3.fromRGB(122,223,242)},
+    AmberFragment={name="Fragmento de Âmbar",value=35,color=Color3.fromRGB(255,174,90)},
+    SkyRelic={name="Relíquia Celeste",value=80,color=Color3.fromRGB(185,146,255)},
+}
+C.Products = {
+    {id=3750067311,name="1.500 moedas",amount=1500,price=49,description="Pacote fixo de moedas"},
+    {id=3750067316,name="5.000 moedas",amount=5000,price=149,description="Pacote fixo de moedas"},
+    {id=3750107791,name="Kit Criativo",price=29,inventory={Fixer=3,Refill=3,Diluent=3},description="3 fixadores + 3 recargas + 3 diluentes"},
+    {id=3750107793,name="Kit Mestre",price=79,inventory={Fixer=10,Refill=10,Diluent=10},description="10 fixadores + 10 recargas + 10 diluentes"},
+}
+C.HazardPatterns = {
+    {},{"Sweep"},{"Pulse"},{"Spinner"},{"Drop"},{"Sweep","Spinner"},{"Pulse","Drop"},{"Spinner","Pulse"},
+    {"Sweep","Spinner"},{"Sweep","Drop"},{"Pulse","Drop"},{"Pulse","Drop","Sweep"},
+    {"Orbit","Spinner"},{"Orbit","Drop","Pulse"},{"Wind","Sweep"},{"Wind","Drop","Pulse"},
+    {"Spinner","Orbit","Pulse"},{"Wind","Drop","Spinner","Pulse"},
+}
+C.HazardNames={Sweep="Barreiras móveis",Spinner="Lâminas giratórias",Pulse="Pulsos de pigmento",Drop="Cristais em queda",Orbit="Prismas em órbita",Wind="Rajadas de vento"}
+function C.TrialDuration(stage)
+    if stage<=5 then return 42+stage*4 end
+    if stage<=14 then return 75+(stage-6)*3 end
+    return 115+(stage-15)*5
+end
+function C.TrialReward(stage) return 100+stage*45 end
 C.Passes = {
     {key="PassAurora",id=2130823175,name="Pacote Aurora",price=199,description="Tintas Aurora e Ouro e acabamento luminoso permanente"},
     {key="PassMineral",id=2129699207,name="Paleta Mineral",price=49,description="Três tintas exclusivas: Rubelita, Malaquita e Opala."},

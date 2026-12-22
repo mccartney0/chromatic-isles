@@ -30,6 +30,20 @@ O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galer
 
 As quatro fases finais apresentam abismos, terraços de altura crescente, uma muralha e portões de contrapeso. O jogador desenha entre as marcas A e B, respeitando ferramenta, comprimento e espessura exigidos. Rampas precisam acompanhar o eixo da subida, pontes alcançar a margem oposta, esculturas repousar nas placas de peso e plataformas de impulso lançar jogadores para terraços elevados. O servidor valida cada receita; o portão abre para o grupo. Checkpoints pessoais recuperam quedas durante a escalada. A última fase chega a 205m de altitude.
 
+## Armadilhas e circuitos
+
+Cada região utiliza tipos diferentes de obstáculos: barreiras móveis, lâminas giratórias, pulsos de pigmento, cristais em queda, prismas em órbita e rajadas de vento. Há 36 obstáculos animados no servidor. O início é seguro e a quantidade e velocidade aumentam nas regiões avançadas. Contato consome pigmento, causa empurrão ou devolve ao checkpoint. Durante circuitos, o contato também desconta três segundos.
+
+Todas as 18 fases possuem circuitos pessoais com tempo e recompensas de primeira conclusão. O jogador inicia junto ao monumento do circuito e passa pelos marcadores em ordem; o melhor tempo fica salvo. Há 72 pickups individuais: moedas, materiais e consumíveis, com recarga de 75 segundos por jogador.
+
+## Consumíveis e mochila
+
+- Fixador de Estruturas: +25 segundos na próxima criação.
+- Recarga de Pigmento: recupera até 60 pigmentos.
+- Diluente Econômico: reduz o custo em 25% nas próximas três criações.
+- O menu Mochila permite comprar consumíveis com moedas, usar os encontrados e vender Pó Prisma, Fragmentos de Âmbar e Relíquias Celestes.
+- Os kits de Robux têm conteúdo fixo e são armazenados no perfil; o servidor registra os recibos de forma idempotente junto às concessões.
+
 ## Equipamentos e exploração
 
 - Reservatórios aumentam a capacidade e aparecem como um equipamento no avatar.
@@ -45,13 +59,17 @@ As quatro fases finais apresentam abismos, terraços de altura crescente, uma mu
 |---|---|
 | `Chromatic Isles.rbxl` | Cópia completa exportada do Studio, incluindo modelos 3D. |
 | `Server.lua` | Jogabilidade e economia autoritativas. |
+| `Challenges.lua` | Armadilhas, pickups e circuitos cronometrados. |
 | `Client.lua` | Interface, desenho e interações locais. |
 | `Profiles.lua` | Persistência, bloqueio de sessão e recibos. |
 | `Catalog.lua` | Ferramentas, preços e progressão. |
-| `BuildWorld.lua`, `BuildUI.lua`, `BuildStages.lua`, `BuildRebirthWorlds.lua`, `BuildAltitudeCourses.lua` | Geradores usados na construção inicial. |
+| `BuildWorld.lua`, `BuildUI.lua`, `BuildStages.lua`, `BuildRebirthWorlds.lua`, `BuildAltitudeCourses.lua`, `BuildChallenges.lua` | Geradores usados na construção inicial. |
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Revisão 22 publicada privadamente e ambos os kits confirmados à venda. Teste com quatro clientes validou coleta independente do mesmo item, desaparecimento local e animação de obstáculos.
+- Revisão 22: teste com dois clientes validou coleta individual, venda, compra com moedas, duração do fixador, desconto do diluente, recarga, circuito individual com conclusão e expiração de tempo, armadilha móvel e penalidade. Teste de recibos isolados verificou kits, duplicação, timeout após commit, consumo, salvamento e recarga do perfil.
 
 - Revisão 20 publicada privadamente e confirmada no Creator Hub. Teste de dois clientes validou bloqueio das fases altas, rejeição de uma rampa curta, subida física pela rampa, travessia física de ponte, salto com plataforma de impulso, abertura de portões por peso, checkpoints e todas as 23 receitas das quatro novas fases.
 
@@ -75,6 +93,8 @@ As quatro fases finais apresentam abismos, terraços de altura crescente, uma mu
 | Mochila Artista | 2132232996 | 79 |
 | Galeria Expandida (36 projetos) | 2132371002 | 99 |
 | Cartucho Duplo (+20 pigmentos e +8s) | 2130643276 | 129 |
+| Kit Criativo (3 de cada consumível) | 3750107791 | 29 |
+| Kit Mestre (10 de cada consumível) | 3750107793 | 79 |
 
 Universe ID: `10792822679`. Place ID: `83164753714467`.
 
