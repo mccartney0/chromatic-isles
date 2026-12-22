@@ -24,7 +24,16 @@ local function button(parent,name,text,callback)
 end
 local function countStars() return player:GetAttribute("Stars") or 0 end
 local function unlocked(i) return countStars()>=C.Modes[i].stars end
-local function available(i) return profile.palette[tostring(i)] or (C.Colors[i].premium and player:GetAttribute("Premium")) end
+local function available(i)
+    local color=C.Colors[i]
+    if color.pass then return player:GetAttribute(color.pass)==true end
+    return profile.palette[tostring(i)]==true
+end
+local function ownedPasses()
+    local owned={}
+    for _,pass in C.Passes do owned[pass.key]=player:GetAttribute(pass.key)==true end
+    return owned
+end
 local function send(kind,arg) remote:FireServer(kind,arg) end
 local messageId=0
 local function toast(text)
@@ -84,9 +93,10 @@ local function open(name)
     stopStroke(); current=name; panel.Visible=true; panel.Title.Text=name; clearRows()
     if name=="Ateliê" then
         row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 55))
+        if player:GetAttribute("PassBag") then row("Mochila Artista","Visual cosmético permanente",function() send("toggleBag") end,lime,profile.artistBag and "Retirar mochila" or "Equipar mochila") end
         row("Nível aumenta o poder","A cada nível: +3 pigmentos, +0,15/s e +1s de duração, até o nível 25.")
-        for i,b in C.Brushes do row(b.name,string.format("Nv. %d • %d pigmentos • +%ds duração • %d moedas",b.level,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0).capacity,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0).durationBonus,b.price),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
-        for i,v in C.Colors do row(v.name,v.premium and "Pacote Aurora permanente" or (v.price.." moedas"),function() if available(i) then color=i; refresh(); panel.Visible=false; current=nil elseif not v.premium then send("buyColor",i) else toast("Disponível na loja Premium") end end,v.color,available(i) and "Usar tinta" or "Desbloquear") end
+        for i,b in C.Brushes do row(b.name,string.format("Nv. %d • %d pigmentos • +%ds duração • %d moedas",b.level,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0,ownedPasses()).capacity,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0,ownedPasses()).durationBonus,b.price),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
+        for i,v in C.Colors do row(v.name,v.pass and C.PassByKey(v.pass).name or (v.price.." moedas"),function() if available(i) then color=i; refresh(); panel.Visible=false; current=nil elseif not v.pass then send("buyColor",i) else toast("Disponível na loja Premium") end end,v.color,available(i) and "Usar tinta" or "Desbloquear") end
     elseif name=="Melhorias" then
         row("Equipamentos permanentes","Combine reservatório, resina e misturador com o seu pincel.",nil,lime)
         for _,category in {"Reservoir","Resin","Mixer"} do
@@ -118,7 +128,7 @@ local function open(name)
         row("Forja de Âmbar","Renascimento 2 • fases 11 e 12")
         row("Nebulosa de Tinta","Renascimento 3 • fases 13 e 14")
     elseif name=="Galeria" then
-        row("Guardar último desenho","Até 12 projetos persistentes. Recrie a forma em outro local.",function() send("saveArt") end,lime,"Guardar")
+        row("Guardar último desenho",string.format("%d/%d projetos persistentes. Recrie a forma em outro local.",#profile.gallery,player:GetAttribute("GalleryCapacity") or 12),function() send("saveArt") end,lime,"Guardar")
         for i,r in profile.gallery do local m=C.Modes[r.mode]; row(m.name.." • "..C.Colors[r.color].name,"Recria à sua frente com pigmento. Use em área livre.",function() send("placeArt",i); panel.Visible=false; current=nil end,white,"Recriar desenho "..i); row("Remover projeto "..i,"Libera espaço na coleção.",function() send("deleteArt",i) end,muted,"Excluir projeto") end
         row("Reciclagem","Recicle a última criação no ateliê para receber moedas.")
     elseif name=="Fases" then
@@ -152,8 +162,13 @@ local function open(name)
             local b=row(p.name,"Pacote fixo de moedas",function() if p.id>0 then MarketplaceService:PromptProductPurchase(player,p.id) else toast("Disponível após configuração da loja Roblox") end end,lime,p.price.." Robux")
             updatePrice(b,p.id,Enum.InfoType.Product)
         end
-        local b=row(C.Pass.name,C.Pass.description,function() if C.Pass.id>0 and not player:GetAttribute("Premium") then MarketplaceService:PromptGamePassPurchase(player,C.Pass.id) end end,Color3.fromRGB(255,204,96),player:GetAttribute("Premium") and "Já possui" or C.Pass.price.." Robux")
-        if not player:GetAttribute("Premium") then updatePrice(b,C.Pass.id,Enum.InfoType.GamePass) end
+        for _,pass in C.Passes do
+            local owned=player:GetAttribute(pass.key)
+            local b=row(pass.name,pass.description,function()
+                if pass.id>0 and not player:GetAttribute(pass.key) then MarketplaceService:PromptGamePassPurchase(player,pass.id) end
+            end,Color3.fromRGB(255,204,96),owned and "Já possui" or pass.price.." Robux")
+            if not owned then updatePrice(b,pass.id,Enum.InfoType.GamePass) end
+        end
     end
 end
 panel.Close.Activated:Connect(function() current=nil; panel.Visible=false end)

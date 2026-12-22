@@ -49,6 +49,8 @@ O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galer
 
 ## Validação das revisões
 
+- Revisão 18 privada publicada e os quatro novos passes confirmados à venda via Open Cloud. Teste simulado de dois clientes validou isolamento de benefícios, tintas, mochila, capacidade, duração, galeria e prevenção de desbloqueio por moedas.
+
 - Revisão 16 publicada privadamente e confirmada no histórico do Creator Hub.
 - Revisão 16: dois clientes validaram renascimento, bônus, bloqueio de mundos, preservação de moeda e equipamentos, coleta de cristais com recarga e as seis novas fases. Migração de perfil antigo validada com dados simulados.
 - Revisão 14: dois clientes testaram compra e propriedade, saldo insuficiente, efeitos replicados, treino independente, redução de bônus de nível, saída da esteira e compra idempotente.
@@ -63,8 +65,13 @@ O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galer
 | 1.500 moedas | 3750067311 | 49 |
 | 5.000 moedas | 3750067316 | 149 |
 | Pacote Aurora permanente | 2130823175 | 199 |
+| Paleta Mineral | 2129699207 | 49 |
+| Mochila Artista | 2132232996 | 79 |
+| Galeria Expandida (36 projetos) | 2132371002 | 99 |
+| Cartucho Duplo (+20 pigmentos e +8s) | 2130643276 | 129 |
 
 Universe ID: `10792822679`. Place ID: `83164753714467`.
 
-As compras são processadas no servidor pela experiência publicada, com persistência via `UpdateAsync`. Os testes no Studio usam dados isolados. A classificação da experiência é Moderada devido à criação livre visível entre jogadores; a publicação continua privada.
+Os pacotes de moedas são processados no servidor pela experiência publicada, com persistência via `UpdateAsync`. Os Game Passes são verificados no servidor pelo MarketplaceService. Os benefícios permanentes permanecem associados à conta Roblox, inclusive após renascimento. Os testes no Studio usam dados isolados. A classificação da experiência é Moderada devido à criação livre visível entre jogadores; a publicação continua privada.
+
 

@@ -16,8 +16,11 @@ C.Colors = {
     {name="Menta", color=Color3.fromRGB(66,221,180), price=180},
     {name="Rosa", color=Color3.fromRGB(245,132,218), price=240},
     {name="Marfim", color=Color3.fromRGB(255,246,208), price=340},
-    {name="Aurora", color=Color3.fromRGB(104,240,248), premium=true},
-    {name="Ouro", color=Color3.fromRGB(255,189,58), premium=true},
+    {name="Aurora", color=Color3.fromRGB(104,240,248), pass="PassAurora", material=Enum.Material.Neon},
+    {name="Ouro", color=Color3.fromRGB(255,189,58), pass="PassAurora", material=Enum.Material.Neon},
+    {name="Rubelita", color=Color3.fromRGB(225,66,112), pass="PassMineral", material=Enum.Material.Glass},
+    {name="Malaquita", color=Color3.fromRGB(38,194,146), pass="PassMineral", material=Enum.Material.SmoothPlastic},
+    {name="Opala", color=Color3.fromRGB(183,191,246), pass="PassMineral", material=Enum.Material.Marble},
 }
 C.Brushes = {
     {name="Pincel de viagem", price=0, level=1, capacity=100, regen=8},
@@ -73,7 +76,7 @@ function C.Upgrade(category,index)
     local options=C.Upgrades[category]
     return options and (options[index] or options[1])
 end
-function C.Stats(xp,brushIndex,equipped,rebirths)
+function C.Stats(xp,brushIndex,equipped,rebirths,passes)
     local brush=C.Brushes[brushIndex] or C.Brushes[1]
     local bonus=math.clamp(C.Level(xp)-1,0,C.Progression.bonusLevelCap)
     equipped=equipped or {}
@@ -81,16 +84,17 @@ function C.Stats(xp,brushIndex,equipped,rebirths)
     local resin=C.Upgrade("Resin",equipped.Resin)
     local mixer=C.Upgrade("Mixer",equipped.Mixer)
     local rebirth=math.clamp(rebirths or 0,0,C.Rebirth.maximum)
+    local cartridge=passes and passes.PassCartridge and 1 or 0
     return {
-        capacity=brush.capacity+bonus*C.Progression.capacityPerLevel+reservoir.capacity+rebirth*C.Rebirth.capacity,
+        capacity=brush.capacity+bonus*C.Progression.capacityPerLevel+reservoir.capacity+rebirth*C.Rebirth.capacity+20*cartridge,
         regen=brush.regen+bonus*C.Progression.regenPerLevel+mixer.regen+rebirth*C.Rebirth.regen,
-        durationBonus=bonus*C.Progression.durationPerLevel+(brushIndex-1)*4+resin.duration+rebirth*C.Rebirth.duration,
+        durationBonus=bonus*C.Progression.durationPerLevel+(brushIndex-1)*4+resin.duration+rebirth*C.Rebirth.duration+8*cartridge,
     }
 end
-function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths)
+function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths,passes)
     local stage=C.Stages[stageIndex]
     local base=mode==1 and 24 or stage.duration
-    return base+C.Stats(xp,brushIndex,equipped,rebirths).durationBonus
+    return base+C.Stats(xp,brushIndex,equipped,rebirths,passes).durationBonus
 end
 C.Sizes = {1.3,2.3,3.5}
 C.Missions = {
@@ -119,6 +123,16 @@ C.Stages = {
 }
 function C.TargetMode(stage,index) return stage.targetModes and stage.targetModes[index] or stage.mode end
 C.Products = {{id=3750067311, name="1.500 moedas", amount=1500, price=49},{id=3750067316,name="5.000 moedas",amount=5000,price=149}}
-C.Pass = {id=2130823175,name="Pacote Aurora",price=199,description="Tintas Aurora e Ouro e acabamento luminoso permanente"}
+C.Passes = {
+    {key="PassAurora",id=2130823175,name="Pacote Aurora",price=199,description="Tintas Aurora e Ouro e acabamento luminoso permanente"},
+    {key="PassMineral",id=2129699207,name="Paleta Mineral",price=49,description="Três tintas exclusivas: Rubelita, Malaquita e Opala."},
+    {key="PassBag",id=2132232996,name="Mochila Artista",price=79,description="Mochila cosmética permanente, com detalhes dourados e frascos de tinta."},
+    {key="PassGallery",id=2132371002,name="Galeria Expandida",price=99,description="Amplia a galeria de 12 para 36 projetos permanentes."},
+    {key="PassCartridge",id=2130643276,name="Cartucho Duplo",price=129,description="+20 pigmentos máximos e +8 segundos de duração de estruturas e pintura."},
+}
+function C.PassByKey(key)
+    for _,pass in C.Passes do if pass.key==key then return pass end end
+end
+function C.GalleryCapacity(passes) return passes and passes.PassGallery and 36 or 12 end
 function C.Level(xp) return 1+math.floor(math.sqrt(math.max(0,xp)/80)) end
 return C

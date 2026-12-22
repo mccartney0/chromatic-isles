@@ -29,13 +29,14 @@ local function message(player,t) event:FireClient(player,"Toast",t) end
 local function sync(player)
     local p,s=Profiles.Data[player],runtime[player]; if not p or not s then return end
     local stars=countStars(p)
-    local stats=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths)
+    local stats=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths,s.passes)
     local previousCapacity=player:GetAttribute("InkMax") or stats.capacity
     if stats.capacity>previousCapacity and Catalog.Level(p.xp)>(player:GetAttribute("Level") or 1) then s.ink+=stats.capacity-previousCapacity end
     s.ink=math.min(s.ink,stats.capacity)
-    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,2,p.equipped,p.rebirths),PaintDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,1,p.equipped,p.rebirths),Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,Creations=#s.models,Premium=s.premium,Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
+    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,2,p.equipped,p.rebirths,s.passes),PaintDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,1,p.equipped,p.rebirths,s.passes),Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
+    for _,pass in Catalog.Passes do player:SetAttribute(pass.key,s.passes[pass.key]==true) end
     local ls=player:FindFirstChild("leaderstats"); if ls then ls.Stars.Value=stars; ls.Level.Value=Catalog.Level(p.xp); ls.Rebirths.Value=p.rebirths end
-    event:FireClient(player,"Profile",{palette=p.palette,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades})
+    event:FireClient(player,"Profile",{palette=p.palette,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag})
 end
 local function earnXP(p,amount)
     local gained=math.max(1,math.floor(amount*(1+p.rebirths*Catalog.Rebirth.xpBonus)+.5))
@@ -55,9 +56,9 @@ local function characterRoot(player)
     local c=player.Character; local h=c and c:FindFirstChildOfClass("Humanoid"); return h and h.Health>0 and c:FindFirstChild("HumanoidRootPart")
 end
 local function applyEquipment(player)
-    local p=Profiles.Data[player]
+    local p,s=Profiles.Data[player],runtime[player]
     local root=characterRoot(player)
-    if not p or not root then return end
+    if not p or not s or not root then return end
     local old=player.Character:FindFirstChild("ChromaticEquipment")
     if old then old:Destroy() end
     local gear=Instance.new("Model"); gear.Name="ChromaticEquipment"
@@ -78,6 +79,16 @@ local function applyEquipment(player)
     end
     if p.equipped.Resin>1 then piece("ResinCartridge",Vector3.new(.23,.75,.33),Vector3.new(.65,.1,.35),resin.color,Enum.Material.Glass) end
     if p.equipped.Mixer>1 then piece("MixerCartridge",Vector3.new(.28,.8,.38),Vector3.new(-.66,.1,.35),mixer.color,Enum.Material.SmoothPlastic) end
+    if s.passes.PassBag and p.artistBag then
+        local gold=Color3.fromRGB(236,184,79)
+        local leather=Color3.fromRGB(78,49,112)
+        piece("ArtistBag",Vector3.new(1.35,1.55,.5),Vector3.new(0,.1,1.18),leather,Enum.Material.SmoothPlastic)
+        piece("BagTrim",Vector3.new(1.4,.13,.53),Vector3.new(0,.89,1.18),gold,Enum.Material.Metal)
+        piece("BagPocket",Vector3.new(.88,.56,.2),Vector3.new(0,-.15,1.52),Color3.fromRGB(105,74,145),Enum.Material.SmoothPlastic)
+        piece("BagClasp",Vector3.new(.2,.24,.11),Vector3.new(0,-.12,1.67),gold,Enum.Material.Metal)
+        piece("PaintVialLeft",Vector3.new(.27,.65,.34),Vector3.new(-.77,.12,1.24),Color3.fromRGB(103,225,210),Enum.Material.Glass)
+        piece("PaintVialRight",Vector3.new(.27,.65,.34),Vector3.new(.77,.12,1.24),Color3.fromRGB(250,139,159),Enum.Material.Glass)
+    end
     gear.Parent=player.Character
 end
 local function travel(player,stageIndex)
@@ -148,7 +159,10 @@ local function isVector(v)
 end
 local function validIndex(i,max) return type(i)=="number" and i%1==0 and i>=1 and i<=max end
 local function allowedColor(p,s,i)
-    return validIndex(i,#Catalog.Colors) and (p.palette[tostring(i)] or (s.premium and Catalog.Colors[i].premium))
+    if not validIndex(i,#Catalog.Colors) then return false end
+    local color=Catalog.Colors[i]
+    if color.pass then return s.passes[color.pass]==true end
+    return p.palette[tostring(i)]==true
 end
 local function removeModel(s,model)
     local i=table.find(s.models,model); if not i then return false end
@@ -159,11 +173,11 @@ local function reclaim(player,model)
     local value=model:GetAttribute("Salvage") or 0
     if removeModel(s,model) then p.coins+=value; p.sold+=1; message(player,"Reciclado: +"..value.." moedas"); sync(player) end
 end
-local function segment(parent,a,b,width,height,color,mode,premium)
+local function segment(parent,a,b,width,height,color,mode,material)
     local d=b-a; local p=Instance.new("Part"); p.Name="StrokeSegment"; p.Size=Vector3.new(width,height,d.Magnitude+width*.65)
     local mid=(a+b)/2
     if mode==2 or mode==5 then mid+=Vector3.new(0,height/2,0) end
-    p.CFrame=CFrame.lookAt(mid,mid+d); p.Color=color; p.Material=premium and Enum.Material.Neon or Enum.Material.SmoothPlastic
+    p.CFrame=CFrame.lookAt(mid,mid+d); p.Color=color; p.Material=material or Enum.Material.SmoothPlastic
     p.Anchored=true; p.CanCollide=mode~=1; p.CanTouch=mode==6; p.CanQuery=true; p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth; p.Parent=parent
     return p
 end
@@ -186,9 +200,9 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
     local p,s=Profiles.Data[player],runtime[player]; local width=Catalog.Sizes[size]; local color=Catalog.Colors[colorIndex].color
     local m=Instance.new("Model"); m.Name="Creation_"..HttpService:GenerateGUID(false); m:SetAttribute("Owner",player.UserId); m:SetAttribute("Mode",mode); m:SetAttribute("Salvage",restored and 0 or math.max(1,math.floor(cost*.35)))
     m:SetAttribute("ColorIndex",colorIndex); m:SetAttribute("BrushSize",size)
-    local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped,p.rebirths)*setting("creationDurationMultiplier",1,.5,2)
+    local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped,p.rebirths,s.passes)*setting("creationDurationMultiplier",1,.5,2)
     m:SetAttribute("ExpiresAt",workspace:GetServerTimeNow()+duration)
-    local segments={}; local premium=s.premium and Catalog.Colors[colorIndex].premium
+    local segments={}; local material=Catalog.Colors[colorIndex].material
     local total=0; for i=2,#points do total+=(points[i]-points[i-1]).Magnitude end
     local run=0
     for i=2,#points do
@@ -200,7 +214,7 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
         elseif mode==5 then a+=Vector3.new(0,.4,0); b+=Vector3.new(0,.4,0)
         else a+=Vector3.new(0,.28,0); b+=Vector3.new(0,.28,0) end
         if (b-a).Magnitude>.05 then
-            local part=segment(m,a,b,width,h,color,mode,premium); table.insert(segments,part)
+            local part=segment(m,a,b,width,h,color,mode,material); table.insert(segments,part)
             if mode==6 then part.Touched:Connect(function(hit) bounce(hit:FindFirstAncestorOfClass("Model"),part) end) end
         end
         run+=distance
@@ -249,12 +263,22 @@ local function draw(player,payload,restored)
     if s.ink<cost then message(player,"Tinta insuficiente. Aguarde a recarga."); return end
     build(player,mode,color,size,points,cost,restored)
 end
+local function refreshPass(player,pass)
+    local state=runtime[player]
+    if not state or pass.id<=0 then return end
+    local ok,owns=pcall(MarketplaceService.UserOwnsGamePassAsync,MarketplaceService,player.UserId,pass.id)
+    if ok and runtime[player]==state then
+        state.passes[pass.key]=owns
+        if pass.key=="PassBag" then applyEquipment(player) end
+        sync(player)
+    end
+end
 local function addPlayer(player)
     if not Profiles.Load(player) then player:Kick("Não foi possível carregar seu ateliê. Tente novamente."); return end
     if player.Parent~=Players then Profiles.Release(player); return end
     local p=Profiles.Data[player]; local ls=Instance.new("Folder",player); ls.Name="leaderstats"
     for _,n in {"Stars","Level","Rebirths"} do local v=Instance.new("IntValue",ls); v.Name=n end
-    runtime[player]={ink=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths).capacity,models={},premium=false,last=0,drawLast=0,activeStage=Catalog.Checkpoint(p.stage,p.rebirths),lastTravel=0,harvested={}}
+    runtime[player]={ink=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths).capacity,models={},passes={},last=0,drawLast=0,activeStage=Catalog.Checkpoint(p.stage,p.rebirths),lastTravel=0,harvested={}}
     local function spawnAtCheckpoint(character)
         local root=character:WaitForChild("HumanoidRootPart",10)
         local state=runtime[player]
@@ -263,7 +287,7 @@ local function addPlayer(player)
     player.CharacterAdded:Connect(spawnAtCheckpoint)
     if player.Character then task.spawn(spawnAtCheckpoint,player.Character) end
     sync(player)
-    if Catalog.Pass.id>0 then task.spawn(function() local ok,owns=pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId,Catalog.Pass.id) end); if ok and runtime[player] then runtime[player].premium=owns; sync(player) end end) end
+    for _,pass in Catalog.Passes do task.spawn(refreshPass,player,pass) end
 end
 Players.PlayerAdded:Connect(addPlayer); for _,pl in Players:GetPlayers() do task.spawn(addPlayer,pl) end
 Players.PlayerRemoving:Connect(function(player)
@@ -274,7 +298,7 @@ task.spawn(function() while task.wait(60) do for pl in runtime do task.spawn(fun
 task.spawn(function() while task.wait(.25) do
     for player,s in runtime do
         local p=Profiles.Data[player]; if not p then continue end
-        local stats=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths); s.ink=math.min(stats.capacity,s.ink+stats.regen*.25*Catalog.Stages[s.activeStage].regen*setting("inkRegenMultiplier",1,.25,3)); player:SetAttribute("Ink",math.floor(s.ink))
+        local stats=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths,s.passes); s.ink=math.min(stats.capacity,s.ink+stats.regen*.25*Catalog.Stages[s.activeStage].regen*setting("inkRegenMultiplier",1,.25,3)); player:SetAttribute("Ink",math.floor(s.ink))
         local removed=false
         local now=workspace:GetServerTimeNow()
         for i=#s.models,1,-1 do
@@ -312,7 +336,7 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         if Catalog.Level(p.xp)<level or p.stage<stage then message(player,"Renascimento exige nível "..level.." e fase "..(stage-1).." concluída."); return end
         p.rebirths+=1
         p.lifetimeXP=math.max(p.lifetimeXP,p.xp); p.xp=0
-        s.ink=math.min(s.ink,Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths).capacity)
+        s.ink=math.min(s.ink,Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths,s.passes).capacity)
         sync(player); message(player,"RENASCIMENTO "..p.rebirths.."! Bônus permanentes conquistados.")
         task.spawn(Profiles.Save,player,false)
     elseif kind=="undo" then local m=s.models[#s.models]; if m then removeModel(s,m); sync(player) end
@@ -320,7 +344,7 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         if typeof(arg)~="Instance" or not arg:IsA("Model") or arg.Parent~=creations or arg:GetAttribute("Owner")~=player.UserId then return end
         local root=characterRoot(player); if not root or not arg.PrimaryPart or (root.Position-arg.PrimaryPart.Position).Magnitude>40 then return end
         if kind=="sell" then reclaim(player,arg) else removeModel(s,arg); sync(player) end
-    elseif kind=="buyColor" and validIndex(arg,#Catalog.Colors) then local c=Catalog.Colors[arg]; if not c.premium and not p.palette[tostring(arg)] and p.coins>=c.price then p.coins-=c.price; p.palette[tostring(arg)]=true; sync(player); message(player,"Nova tinta: "..c.name) end
+    elseif kind=="buyColor" and validIndex(arg,#Catalog.Colors) then local c=Catalog.Colors[arg]; if not c.pass and not p.palette[tostring(arg)] and p.coins>=c.price then p.coins-=c.price; p.palette[tostring(arg)]=true; sync(player); message(player,"Nova tinta: "..c.name) end
     elseif kind=="upgrade" and type(arg)=="table" and type(arg.category)=="string" then
         local options=Catalog.Upgrades[arg.category]
         if not options or not validIndex(arg.index,#options) then return end
@@ -335,8 +359,12 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         p.equipped[arg.category]=arg.index
         applyEquipment(player); sync(player); message(player,item.name.." equipado")
     elseif kind=="brush" and validIndex(arg,#Catalog.Brushes) then local b=Catalog.Brushes[arg]; if not p.brushes[tostring(arg)] then if Catalog.Level(p.xp)<b.level then return end; if p.coins<b.price then return end; p.coins-=b.price; p.brushes[tostring(arg)]=true end; p.brush=arg; sync(player)
+    elseif kind=="toggleBag" and s.passes.PassBag then
+        p.artistBag=not p.artistBag; applyEquipment(player); sync(player)
     elseif kind=="saveArt" then
-        local stroke=s.lastStroke; if not stroke or #p.gallery>=12 then return end
+        local stroke=s.lastStroke
+        if not stroke then return end
+        if #p.gallery>=Catalog.GalleryCapacity(s.passes) then message(player,"Galeria cheia. Libere um espaço ou expanda na loja."); return end
         local points={}; local origin=stroke.points[1]; for _,v in stroke.points do local d=v-origin; table.insert(points,{d.X,d.Y,d.Z}) end
         table.insert(p.gallery,{mode=stroke.mode,color=stroke.color,size=stroke.size,points=points}); sync(player); message(player,"Criação guardada na galeria.")
     elseif kind=="placeArt" and validIndex(arg,#p.gallery) then
@@ -359,7 +387,7 @@ for _,node in world.PigmentNodes:GetChildren() do
         local mixer=Catalog.Upgrade("Mixer",p.equipped.Mixer)
         local reward=earnXP(p,12+stage*2+mixer.harvest)
         p.coins+=5+stage
-        s.ink=math.min(Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths).capacity,s.ink+10+mixer.harvest)
+        s.ink=math.min(Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths,s.passes).capacity,s.ink+10+mixer.harvest)
         sync(player); message(player,"Cristal destilado: +"..reward.." XP e pigmento")
     end)
 end
@@ -369,4 +397,9 @@ MarketplaceService.ProcessReceipt=function(info)
     for _,product in Catalog.Products do if product.id>0 and product.id==info.ProductId then if Profiles.Receipt(player,tostring(info.PurchaseId),product.amount) then sync(player); return Enum.ProductPurchaseDecision.PurchaseGranted end; break end end
     return Enum.ProductPurchaseDecision.NotProcessedYet
 end
-MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player,id,bought) if bought and id==Catalog.Pass.id and runtime[player] then runtime[player].premium=true; sync(player) end end)
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player,id,bought)
+    if not bought then return end
+    for _,pass in Catalog.Passes do
+        if pass.id==id then task.spawn(refreshPass,player,pass); break end
+    end
+end)
