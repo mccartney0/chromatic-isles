@@ -27,47 +27,70 @@ C.Brushes = {
 }
 C.Progression = {capacityPerLevel=3, regenPerLevel=.15, durationPerLevel=1, bonusLevelCap=24}
 C.Upgrades = {
-    Trail = {
-        {name="Sem rastro",price=0,level=1,capacity=0,color=Color3.fromRGB(255,255,255)},
-        {name="Rastro Broto",price=220,level=1,capacity=12,color=Color3.fromRGB(116,232,143)},
-        {name="Rastro Maré",price=750,level=3,capacity=25,color=Color3.fromRGB(86,202,250)},
-        {name="Rastro Prisma",price=1800,level=5,capacity=40,color=Color3.fromRGB(185,138,255)},
-        {name="Rastro Estelar",price=4200,level=8,capacity=60,color=Color3.fromRGB(255,204,99)},
+    Reservoir = {
+        {name="Frasco básico",price=0,level=1,capacity=0,color=Color3.fromRGB(190,205,219)},
+        {name="Reservatório Broto",price=220,level=1,capacity=12,color=Color3.fromRGB(116,232,143)},
+        {name="Reservatório Maré",price=750,level=3,capacity=25,color=Color3.fromRGB(86,202,250)},
+        {name="Reservatório Prisma",price=1800,level=5,capacity=40,color=Color3.fromRGB(185,138,255)},
+        {name="Reservatório Estelar",price=4200,level=8,capacity=60,color=Color3.fromRGB(255,204,99)},
+        {name="Tanque de Vidro Vivo",price=6500,level=3,rebirth=1,capacity=75,color=Color3.fromRGB(114,238,209)},
+        {name="Cápsula Infinita",price=10500,level=5,rebirth=3,capacity=95,color=Color3.fromRGB(225,144,255)},
     },
-    Aura = {
-        {name="Sem aura",price=0,level=1,duration=0,color=Color3.fromRGB(255,255,255)},
-        {name="Aura Brisa",price=330,level=2,duration=5,color=Color3.fromRGB(110,236,216)},
-        {name="Aura Jardim",price=980,level=3,duration=10,color=Color3.fromRGB(255,157,212)},
-        {name="Aura Nebulosa",price=2400,level=6,duration=17,color=Color3.fromRGB(154,125,255)},
-        {name="Aura Solar",price=5000,level=9,duration=25,color=Color3.fromRGB(255,190,86)},
+    Resin = {
+        {name="Ligante comum",price=0,level=1,duration=0,color=Color3.fromRGB(190,205,219)},
+        {name="Resina Flexível",price=330,level=2,duration=5,color=Color3.fromRGB(110,236,216)},
+        {name="Resina de Pétala",price=980,level=3,duration=10,color=Color3.fromRGB(255,157,212)},
+        {name="Resina Violeta",price=2400,level=6,duration=17,color=Color3.fromRGB(154,125,255)},
+        {name="Resina Dourada",price=5000,level=9,duration=25,color=Color3.fromRGB(255,190,86)},
+        {name="Resina de Âmbar",price=7200,level=4,rebirth=2,duration=32,color=Color3.fromRGB(255,157,80)},
+        {name="Resina de Obsidiana",price=11500,level=6,rebirth=3,duration=40,color=Color3.fromRGB(174,132,255)},
     },
-    Trainer = {
-        {name="Esteira iniciante",price=0,level=1,xp=2,regen=2,color=Color3.fromRGB(115,213,225)},
-        {name="Esteira Fluida",price=300,level=2,xp=4,regen=3,color=Color3.fromRGB(110,230,168)},
-        {name="Esteira Prisma",price=1150,level=4,xp=6,regen=5,color=Color3.fromRGB(177,140,255)},
-        {name="Esteira Solar",price=3200,level=7,xp=9,regen=7,color=Color3.fromRGB(255,200,105)},
+    Mixer = {
+        {name="Misturador básico",price=0,level=1,regen=0,harvest=0,color=Color3.fromRGB(115,213,225)},
+        {name="Misturador Fluido",price=300,level=2,regen=.6,harvest=2,color=Color3.fromRGB(110,230,168)},
+        {name="Misturador Prisma",price=1150,level=4,regen=1.2,harvest=4,color=Color3.fromRGB(177,140,255)},
+        {name="Misturador Solar",price=3200,level=7,regen=2,harvest=7,color=Color3.fromRGB(255,200,105)},
+        {name="Destilador Celeste",price=6400,level=4,rebirth=1,regen=2.8,harvest=10,color=Color3.fromRGB(123,220,255)},
+        {name="Reator Cromático",price=9500,level=5,rebirth=3,regen=4,harvest=14,color=Color3.fromRGB(245,144,231)},
     },
 }
+C.Rebirth = {capacity=10,regen=.25,duration=2,xpBonus=.10,maximum=10}
+function C.RebirthRequirement(count)
+    local stage=({9,11,13})[count+1] or 15
+    local level=({5,4,4})[count+1] or math.min(12,5+count-3)
+    return level,stage
+end
+function C.CanTravel(stageIndex,completedStage,rebirths)
+    local stage=C.Stages[stageIndex]
+    return stage and stageIndex<=completedStage and rebirths>=(stage.rebirth or 0)
+end
+function C.Checkpoint(completedStage,rebirths)
+    local index=math.clamp(completedStage,1,#C.Stages)
+    while index>1 and not C.CanTravel(index,completedStage,rebirths) do index-=1 end
+    return index
+end
 function C.Upgrade(category,index)
     local options=C.Upgrades[category]
     return options and (options[index] or options[1])
 end
-function C.Stats(xp,brushIndex,equipped)
+function C.Stats(xp,brushIndex,equipped,rebirths)
     local brush=C.Brushes[brushIndex] or C.Brushes[1]
     local bonus=math.clamp(C.Level(xp)-1,0,C.Progression.bonusLevelCap)
     equipped=equipped or {}
-    local trail=C.Upgrade("Trail",equipped.Trail)
-    local aura=C.Upgrade("Aura",equipped.Aura)
+    local reservoir=C.Upgrade("Reservoir",equipped.Reservoir)
+    local resin=C.Upgrade("Resin",equipped.Resin)
+    local mixer=C.Upgrade("Mixer",equipped.Mixer)
+    local rebirth=math.clamp(rebirths or 0,0,C.Rebirth.maximum)
     return {
-        capacity=brush.capacity+bonus*C.Progression.capacityPerLevel+trail.capacity,
-        regen=brush.regen+bonus*C.Progression.regenPerLevel,
-        durationBonus=bonus*C.Progression.durationPerLevel+(brushIndex-1)*4+aura.duration,
+        capacity=brush.capacity+bonus*C.Progression.capacityPerLevel+reservoir.capacity+rebirth*C.Rebirth.capacity,
+        regen=brush.regen+bonus*C.Progression.regenPerLevel+mixer.regen+rebirth*C.Rebirth.regen,
+        durationBonus=bonus*C.Progression.durationPerLevel+(brushIndex-1)*4+resin.duration+rebirth*C.Rebirth.duration,
     }
 end
-function C.Duration(xp,brushIndex,stageIndex,mode,equipped)
+function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths)
     local stage=C.Stages[stageIndex]
     local base=mode==1 and 24 or stage.duration
-    return base+C.Stats(xp,brushIndex,equipped).durationBonus
+    return base+C.Stats(xp,brushIndex,equipped,rebirths).durationBonus
 end
 C.Sizes = {1.3,2.3,3.5}
 C.Missions = {
@@ -86,7 +109,13 @@ C.Stages = {
     {name="Observatório", center=Vector3.new(4,26,-159), spawn=Vector3.new(4,30,-141), stars={14,15,16}, mode=6, duration=60, regen=.82, reward=1250, xp=400, description="Crie impulsos e salte até a estrela no terraço alto.", targets={Vector3.new(-12,26,-165),Vector3.new(18,26,-165),Vector3.new(-13,26,-145),Vector3.new(4,26,-178)}},
     {name="Arquipélago Esmeralda", center=Vector3.new(0,18,-258), spawn=Vector3.new(-36,22,-256), stars={23,24,25}, mode=4, duration=61, regen=.8, reward=1650, xp=520, description="Construa pontes entre três ilhas e chegue ao cristal esmeralda.", targets={Vector3.new(-18,18,-258),Vector3.new(14,18,-258),Vector3.new(22,18,-280),Vector3.new(64,18,-258),Vector3.new(82,18,-276)}},
     {name="Montanhas Rubi", center=Vector3.new(0,24,-370), spawn=Vector3.new(-32,28,-360), stars={26,27,28}, mode=3, duration=63, regen=.78, reward=2200, xp=700, description="Use rampas para subir e alcançar os patamares rubi.", targets={Vector3.new(-35,24,-378),Vector3.new(-14,24,-360),Vector3.new(12,30,-376),Vector3.new(25,30,-354),Vector3.new(45,36,-371),Vector3.new(58,36,-356)}},
-    {name="Cidadela Cromática", center=Vector3.new(0,32,-495), spawn=Vector3.new(-53,36,-478), stars={29,30,31,32}, mode=4, targetModes={4,1,3,4,5,6,1}, duration=65, regen=.75, reward=3200, xp=1000, description="Combine pontes, tinta, rampas, esculturas e impulsos para fechar a campanha.", targets={Vector3.new(-28,32,-490),Vector3.new(-49,32,-512),Vector3.new(7,32,-478),Vector3.new(26,32,-495),Vector3.new(58,32,-512),Vector3.new(70,32,-475),Vector3.new(64,41,-454)}},
+    {name="Cidadela Cromática", center=Vector3.new(0,32,-495), spawn=Vector3.new(-53,36,-478), stars={29,30,31,32}, mode=4, targetModes={4,1,3,4,5,6,1}, duration=65, regen=.75, reward=3200, xp=1000, description="Combine pontes, tinta, rampas, esculturas e impulsos para concluir a primeira região.", targets={Vector3.new(-28,32,-490),Vector3.new(-49,32,-512),Vector3.new(7,32,-478),Vector3.new(26,32,-495),Vector3.new(58,32,-512),Vector3.new(70,32,-475),Vector3.new(64,41,-454)}},
+    {name="Mar de Vidro • Recife",world="Mar de Vidro",rebirth=1,center=Vector3.new(0,24,-620),spawn=Vector3.new(-48,28,-610),stars={33,34,35},mode=4,targetModes={4,1,4,5,4,1},duration=66,regen=.74,reward=3800,xp=1250,description="Atravesse os recifes suspensos e restaure os painéis.",targets={Vector3.new(-25,24,-620),Vector3.new(-46,24,-637),Vector3.new(20,24,-620),Vector3.new(3,24,-637),Vector3.new(55,24,-620),Vector3.new(64,24,-639)}},
+    {name="Mar de Vidro • Farol",world="Mar de Vidro",rebirth=1,center=Vector3.new(0,30,-730),spawn=Vector3.new(-48,34,-720),stars={36,37,38},mode=3,targetModes={3,4,3,1,6,3},duration=67,regen=.73,reward=4300,xp=1400,description="Construa rampas e impulsos para subir ao farol de vidro.",targets={Vector3.new(-46,30,-744),Vector3.new(-25,30,-730),Vector3.new(3,30,-744),Vector3.new(20,30,-730),Vector3.new(55,30,-730),Vector3.new(64,30,-747)}},
+    {name="Forja de Âmbar • Cânion",world="Forja de Âmbar",rebirth=2,center=Vector3.new(0,26,-840),spawn=Vector3.new(-48,30,-830),stars={39,40,41},mode=5,targetModes={5,4,2,4,5,1},duration=68,regen=.72,reward=4900,xp=1650,description="Erga esculturas e passagens entre as rochas incandescentes.",targets={Vector3.new(-46,26,-857),Vector3.new(-25,26,-840),Vector3.new(3,26,-857),Vector3.new(20,26,-840),Vector3.new(55,26,-840),Vector3.new(64,26,-857)}},
+    {name="Forja de Âmbar • Fundição",world="Forja de Âmbar",rebirth=2,center=Vector3.new(0,34,-950),spawn=Vector3.new(-48,38,-940),stars={42,43,44},mode=4,targetModes={4,2,4,5,6,1},duration=69,regen=.71,reward=5500,xp=1850,description="Una as plataformas da fundição e ative o cristal central.",targets={Vector3.new(-25,34,-950),Vector3.new(-46,34,-967),Vector3.new(20,34,-950),Vector3.new(3,34,-967),Vector3.new(55,34,-950),Vector3.new(64,34,-967)}},
+    {name="Nebulosa de Tinta • Órbita",world="Nebulosa de Tinta",rebirth=3,center=Vector3.new(0,38,-1060),spawn=Vector3.new(-48,42,-1050),stars={45,46,47},mode=4,targetModes={4,3,4,6,5,1,2},duration=70,regen=.70,reward=6300,xp=2100,description="Interligue asteroides e domine todas as ferramentas.",targets={Vector3.new(-25,38,-1060),Vector3.new(-46,38,-1077),Vector3.new(20,38,-1060),Vector3.new(3,38,-1077),Vector3.new(55,38,-1060),Vector3.new(64,38,-1077),Vector3.new(60,38,-1045)}},
+    {name="Nebulosa de Tinta • Núcleo",world="Nebulosa de Tinta",rebirth=3,center=Vector3.new(0,46,-1170),spawn=Vector3.new(-48,50,-1160),stars={48,49,50},mode=4,targetModes={4,2,4,3,5,6,1,4},duration=72,regen=.68,reward=7500,xp=2500,description="Complete a obra final com construções cooperativas.",targets={Vector3.new(-25,46,-1170),Vector3.new(-46,46,-1187),Vector3.new(20,46,-1170),Vector3.new(3,46,-1187),Vector3.new(55,46,-1170),Vector3.new(64,46,-1187),Vector3.new(60,46,-1155),Vector3.new(2,46,-1155)}},
 }
 function C.TargetMode(stage,index) return stage.targetModes and stage.targetModes[index] or stage.mode end
 C.Products = {{id=3750067311, name="1.500 moedas", amount=1500, price=49},{id=3750067316,name="5.000 moedas",amount=5000,price=149}}

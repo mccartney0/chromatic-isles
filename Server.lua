@@ -29,65 +29,61 @@ local function message(player,t) event:FireClient(player,"Toast",t) end
 local function sync(player)
     local p,s=Profiles.Data[player],runtime[player]; if not p or not s then return end
     local stars=countStars(p)
-    local stats=Catalog.Stats(p.xp,p.brush,p.equipped)
+    local stats=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths)
     local previousCapacity=player:GetAttribute("InkMax") or stats.capacity
     if stats.capacity>previousCapacity and Catalog.Level(p.xp)>(player:GetAttribute("Level") or 1) then s.ink+=stats.capacity-previousCapacity end
     s.ink=math.min(s.ink,stats.capacity)
-    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,2,p.equipped),PaintDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,1,p.equipped),Trail=p.equipped.Trail,Aura=p.equipped.Aura,Trainer=p.equipped.Trainer,Creations=#s.models,Premium=s.premium,Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
-    local ls=player:FindFirstChild("leaderstats"); if ls then ls.Stars.Value=stars; ls.Level.Value=Catalog.Level(p.xp) end
+    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,2,p.equipped,p.rebirths),PaintDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,1,p.equipped,p.rebirths),Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,Creations=#s.models,Premium=s.premium,Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
+    local ls=player:FindFirstChild("leaderstats"); if ls then ls.Stars.Value=stars; ls.Level.Value=Catalog.Level(p.xp); ls.Rebirths.Value=p.rebirths end
     event:FireClient(player,"Profile",{palette=p.palette,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades})
+end
+local function earnXP(p,amount)
+    local gained=math.max(1,math.floor(amount*(1+p.rebirths*Catalog.Rebirth.xpBonus)+.5))
+    p.xp+=gained; p.lifetimeXP+=gained
+    return gained
 end
 local function missions(player)
     local p=Profiles.Data[player]; local m=Catalog.Missions[p.mission]
     while m do
         local progress=m.metric=="stars" and countStars(p) or p[m.metric]
         if progress<m.target then break end
-        p.coins+=m.reward; p.xp+=m.xp; p.mission+=1; message(player,"Missão concluída: "..m.name.."  +"..m.reward.." moedas")
+        p.coins+=m.reward; earnXP(p,m.xp); p.mission+=1; message(player,"Missão concluída: "..m.name.."  +"..m.reward.." moedas")
         m=Catalog.Missions[p.mission]
     end
 end
 local function characterRoot(player)
     local c=player.Character; local h=c and c:FindFirstChildOfClass("Humanoid"); return h and h.Health>0 and c:FindFirstChild("HumanoidRootPart")
 end
-local function applyEffects(player)
+local function applyEquipment(player)
     local p=Profiles.Data[player]
     local root=characterRoot(player)
     if not p or not root then return end
-    for _,name in {"ChromaticTrailTop","ChromaticTrailBottom","ChromaticTrail","ChromaticAura","ChromaticAuraLight"} do
-        local old=root:FindFirstChild(name); if old then old:Destroy() end
+    local old=player.Character:FindFirstChild("ChromaticEquipment")
+    if old then old:Destroy() end
+    local gear=Instance.new("Model"); gear.Name="ChromaticEquipment"
+    local function piece(name,size,offset,color,material)
+        local part=Instance.new("Part")
+        part.Name=name; part.Size=size; part.Color=color; part.Material=material
+        part.CFrame=root.CFrame*CFrame.new(offset); part.CanCollide=false; part.CanTouch=false; part.CanQuery=false; part.Massless=true
+        part.Parent=gear
+        local weld=Instance.new("WeldConstraint",part); weld.Part0=root; weld.Part1=part
     end
-    if p.equipped.Trail>1 then
-        local item=Catalog.Upgrade("Trail",p.equipped.Trail)
-        local a=Instance.new("Attachment",root); a.Name="ChromaticTrailTop"; a.Position=Vector3.new(0,.8,.65)
-        local b=Instance.new("Attachment",root); b.Name="ChromaticTrailBottom"; b.Position=Vector3.new(0,-1,.65)
-        local trail=Instance.new("Trail"); trail.Name="ChromaticTrail"; trail.Attachment0=a; trail.Attachment1=b
-        trail.Color=ColorSequence.new(item.color,item.color:Lerp(Color3.new(1,1,1),.5)); trail.Transparency=NumberSequence.new(.12,1)
-        trail.Lifetime=.6; trail.LightEmission=.7; trail.MinLength=.1; trail.Parent=root
+    local reservoir=Catalog.Upgrade("Reservoir",p.equipped.Reservoir)
+    local resin=Catalog.Upgrade("Resin",p.equipped.Resin)
+    local mixer=Catalog.Upgrade("Mixer",p.equipped.Mixer)
+    if p.equipped.Reservoir>1 then
+        piece("Reservoir",Vector3.new(.86,1.38,.48),Vector3.new(0,.15,.75),Color3.fromRGB(45,67,86),Enum.Material.SmoothPlastic)
+        piece("PigmentWindow",Vector3.new(.58,.88,.12),Vector3.new(0,.15,1.04),reservoir.color,Enum.Material.Neon)
+        piece("Cap",Vector3.new(.48,.19,.45),Vector3.new(0,.92,.76),reservoir.color,Enum.Material.SmoothPlastic)
     end
-    if p.equipped.Aura>1 then
-        local item=Catalog.Upgrade("Aura",p.equipped.Aura)
-        local aura=Instance.new("ParticleEmitter"); aura.Name="ChromaticAura"
-        aura.Texture="rbxasset://textures/particles/sparkles_main.dds"; aura.Color=ColorSequence.new(item.color)
-        aura.Rate=12; aura.Lifetime=NumberRange.new(.65,1.1); aura.Speed=NumberRange.new(1.5,2.5)
-        aura.SpreadAngle=Vector2.new(160,160); aura.LightEmission=.75
-        aura.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.3),NumberSequenceKeypoint.new(.45,.65),NumberSequenceKeypoint.new(1,0)})
-        aura.Transparency=NumberSequence.new(.15,1); aura.Parent=root
-        local light=Instance.new("PointLight",root); light.Name="ChromaticAuraLight"; light.Color=item.color; light.Range=8; light.Brightness=.6
-    end
-end
-local function trainingDeck(root)
-    for _,machine in world.Training:GetChildren() do
-        local deck=machine:FindFirstChild("Deck")
-        if deck then
-            local position=deck.CFrame:PointToObjectSpace(root.Position)
-            if math.abs(position.X)<deck.Size.X/2 and math.abs(position.Z)<deck.Size.Z/2 and position.Y>0 and position.Y<5.5 then return deck end
-        end
-    end
+    if p.equipped.Resin>1 then piece("ResinCartridge",Vector3.new(.23,.75,.33),Vector3.new(.65,.1,.35),resin.color,Enum.Material.Glass) end
+    if p.equipped.Mixer>1 then piece("MixerCartridge",Vector3.new(.28,.8,.38),Vector3.new(-.66,.1,.35),mixer.color,Enum.Material.SmoothPlastic) end
+    gear.Parent=player.Character
 end
 local function travel(player,stageIndex)
     local p,s=Profiles.Data[player],runtime[player]
     local stage=Catalog.Stages[stageIndex]
-    if not p or not s or not stage or stageIndex>p.stage then return end
+    if not p or not s or not stage or not Catalog.CanTravel(stageIndex,p.stage,p.rebirths) then return end
     s.activeStage=stageIndex
     local root=characterRoot(player)
     if root then
@@ -100,7 +96,7 @@ local function checkStage(player)
     local p,s=Profiles.Data[player],runtime[player]
     if not p or not s or p.stage~=s.activeStage then return end
     local stage=Catalog.Stages[p.stage]
-    if not stage then return end
+    if not stage or not Catalog.CanTravel(p.stage,p.stage,p.rebirths) then return end
     for _,id in stage.stars do if not p.stars[tostring(id)] then return end end
     if next(p.stageTargets)==nil then return end
     for j in stage.targets do
@@ -109,7 +105,7 @@ local function checkStage(player)
     p.stage+=1
     p.stageTargets={}
     p.coins+=stage.reward
-    p.xp+=stage.xp
+    earnXP(p,stage.xp)
     message(player,"FASE CONCLUÍDA! +"..stage.reward.." moedas. Abra Fases para avançar.")
     sync(player)
 end
@@ -190,7 +186,7 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
     local p,s=Profiles.Data[player],runtime[player]; local width=Catalog.Sizes[size]; local color=Catalog.Colors[colorIndex].color
     local m=Instance.new("Model"); m.Name="Creation_"..HttpService:GenerateGUID(false); m:SetAttribute("Owner",player.UserId); m:SetAttribute("Mode",mode); m:SetAttribute("Salvage",restored and 0 or math.max(1,math.floor(cost*.35)))
     m:SetAttribute("ColorIndex",colorIndex); m:SetAttribute("BrushSize",size)
-    local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped)*setting("creationDurationMultiplier",1,.5,2)
+    local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped,p.rebirths)*setting("creationDurationMultiplier",1,.5,2)
     m:SetAttribute("ExpiresAt",workspace:GetServerTimeNow()+duration)
     local segments={}; local premium=s.premium and Catalog.Colors[colorIndex].premium
     local total=0; for i=2,#points do total+=(points[i]-points[i-1]).Magnitude end
@@ -226,7 +222,7 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
     table.insert(s.models,m)
     while #s.models>24 do removeModel(s,s.models[1]) end
     s.lastStroke={mode=mode,color=colorIndex,size=size,points=points}
-    if not restored then p.strokes+=1; if mode~=1 then p.builds+=1 end; p.xp+=math.min(8,math.max(1,math.floor(cost/10))); missions(player) end
+    if not restored then p.strokes+=1; if mode~=1 then p.builds+=1 end; earnXP(p,math.min(8,math.max(1,math.floor(cost/10)))); missions(player) end
     s.ink-=cost
     event:FireClient(player,"Created",m,mode)
     if not restored then contribute(player,mode,points) end
@@ -241,7 +237,7 @@ local function draw(player,payload,restored)
     local total=0; local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={world.Islands,creations}; params.RespectCanCollide=true
     for i=1,#points do
         local v=points[i]
-        if not isVector(v) or (v-root.Position).Magnitude>76 or math.abs(v.X)>190 or v.Z>85 or v.Z< -575 or v.Y< -1 or v.Y>85 or (v-Vector3.new(0,0,11)).Magnitude<8 then return end
+        if not isVector(v) or (v-root.Position).Magnitude>76 or math.abs(v.X)>190 or v.Z>85 or v.Z< -1250 or v.Y< -1 or v.Y>85 or (v-Vector3.new(0,0,11)).Magnitude<8 then return end
         if i>1 then local d=(v-points[i-1]).Magnitude; if d<.4 or d>14 then return end; total+=d end
         if mode~=4 or i==1 then
             local hit=workspace:Raycast(v+Vector3.new(0,3,0),Vector3.new(0,-7,0),params)
@@ -257,12 +253,12 @@ local function addPlayer(player)
     if not Profiles.Load(player) then player:Kick("Não foi possível carregar seu ateliê. Tente novamente."); return end
     if player.Parent~=Players then Profiles.Release(player); return end
     local p=Profiles.Data[player]; local ls=Instance.new("Folder",player); ls.Name="leaderstats"
-    for _,n in {"Stars","Level"} do local v=Instance.new("IntValue",ls); v.Name=n end
-    runtime[player]={ink=Catalog.Stats(p.xp,p.brush,p.equipped).capacity,models={},premium=false,last=0,drawLast=0,activeStage=math.clamp(p.stage,1,#Catalog.Stages),lastTravel=0,trainingTime=0}
+    for _,n in {"Stars","Level","Rebirths"} do local v=Instance.new("IntValue",ls); v.Name=n end
+    runtime[player]={ink=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths).capacity,models={},premium=false,last=0,drawLast=0,activeStage=Catalog.Checkpoint(p.stage,p.rebirths),lastTravel=0,harvested={}}
     local function spawnAtCheckpoint(character)
         local root=character:WaitForChild("HumanoidRootPart",10)
         local state=runtime[player]
-        if root and state then root.CFrame=CFrame.new(Catalog.Stages[state.activeStage].spawn); applyEffects(player) end
+        if root and state then root.CFrame=CFrame.new(Catalog.Stages[state.activeStage].spawn); applyEquipment(player) end
     end
     player.CharacterAdded:Connect(spawnAtCheckpoint)
     if player.Character then task.spawn(spawnAtCheckpoint,player.Character) end
@@ -278,7 +274,7 @@ task.spawn(function() while task.wait(60) do for pl in runtime do task.spawn(fun
 task.spawn(function() while task.wait(.25) do
     for player,s in runtime do
         local p=Profiles.Data[player]; if not p then continue end
-        local stats=Catalog.Stats(p.xp,p.brush,p.equipped); s.ink=math.min(stats.capacity,s.ink+stats.regen*.25*Catalog.Stages[s.activeStage].regen*setting("inkRegenMultiplier",1,.25,3)); player:SetAttribute("Ink",math.floor(s.ink))
+        local stats=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths); s.ink=math.min(stats.capacity,s.ink+stats.regen*.25*Catalog.Stages[s.activeStage].regen*setting("inkRegenMultiplier",1,.25,3)); player:SetAttribute("Ink",math.floor(s.ink))
         local removed=false
         local now=workspace:GetServerTimeNow()
         for i=#s.models,1,-1 do
@@ -293,26 +289,12 @@ task.spawn(function() while task.wait(.25) do
         end
         if removed then player:SetAttribute("Creations",#s.models) end
         local root=characterRoot(player)
-        local deck=root and trainingDeck(root)
-        if deck then
-            local trainer=Catalog.Upgrade("Trainer",p.equipped.Trainer)
-            s.trainingTime+=.25
-            s.ink=math.min(stats.capacity,s.ink+trainer.regen*.25)
-            if not player:GetAttribute("Training") then player:SetAttribute("Training",true) end
-            if s.trainingTime>=5 then
-                s.trainingTime=0; p.xp+=trainer.xp; sync(player)
-                event:FireClient(player,"TrainingXP",trainer.xp)
-            end
-        else
-            s.trainingTime=0
-            if player:GetAttribute("Training") then player:SetAttribute("Training",false) end
-        end
         if not root then continue end
         if root.Position.Y< -30 then root.CFrame=CFrame.new(Catalog.Stages[s.activeStage].spawn); root.AssemblyLinearVelocity=Vector3.zero end
         local below=workspace:Raycast(root.Position,Vector3.new(0,-4.8,0),bounceRay)
         if below and below.Instance.Parent:IsA("Model") and below.Instance.Parent:GetAttribute("Mode")==6 then bounce(player.Character,below.Instance) end
-        for _,star in world.Stars:GetChildren() do local key=tostring(star:GetAttribute("StarId") or tonumber(star.Name:match("%d+$"))); if not p.stars[key] and (root.Position-star.Position).Magnitude<5.2 then
-            p.stars[key]=true; p.coins+=45; p.xp+=25; missions(player); sync(player); message(player,"Estrela encontrada! +45 moedas"); event:FireClient(player,"Star",star); checkStage(player)
+        for _,star in world.Stars:GetChildren() do local key=tostring(star:GetAttribute("StarId") or tonumber(star.Name:match("%d+$"))); if not p.stars[key] and (root.Position-star.Position).Magnitude<5.2 and (not star:GetAttribute("RequiredRebirth") or p.rebirths>=star:GetAttribute("RequiredRebirth")) then
+            p.stars[key]=true; p.coins+=45; earnXP(p,25); missions(player); sync(player); message(player,"Estrela encontrada! +45 moedas"); event:FireClient(player,"Star",star); checkStage(player)
         end end
     end
 end end)
@@ -322,7 +304,17 @@ action.OnServerEvent:Connect(function(player,kind,arg)
     if kind=="sync" then sync(player)
     elseif kind=="draw" then if os.clock()-s.drawLast<.45 then return end; s.drawLast=os.clock(); draw(player,arg,false)
     elseif kind=="stageTravel" and validIndex(arg,#Catalog.Stages) then
-        if os.clock()-s.lastTravel>=4 and arg<=p.stage then s.lastTravel=os.clock(); travel(player,arg) end
+        if os.clock()-s.lastTravel>=4 and Catalog.CanTravel(arg,p.stage,p.rebirths) then s.lastTravel=os.clock(); travel(player,arg)
+        else message(player,"Conclua a fase e obtenha os renascimentos exigidos.") end
+    elseif kind=="rebirth" then
+        local level,stage=Catalog.RebirthRequirement(p.rebirths)
+        if arg~=p.rebirths or p.rebirths>=Catalog.Rebirth.maximum then return end
+        if Catalog.Level(p.xp)<level or p.stage<stage then message(player,"Renascimento exige nível "..level.." e fase "..(stage-1).." concluída."); return end
+        p.rebirths+=1
+        p.lifetimeXP=math.max(p.lifetimeXP,p.xp); p.xp=0
+        s.ink=math.min(s.ink,Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths).capacity)
+        sync(player); message(player,"RENASCIMENTO "..p.rebirths.."! Bônus permanentes conquistados.")
+        task.spawn(Profiles.Save,player,false)
     elseif kind=="undo" then local m=s.models[#s.models]; if m then removeModel(s,m); sync(player) end
     elseif kind=="erase" or kind=="sell" then
         if typeof(arg)~="Instance" or not arg:IsA("Model") or arg.Parent~=creations or arg:GetAttribute("Owner")~=player.UserId then return end
@@ -333,16 +325,16 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         local options=Catalog.Upgrades[arg.category]
         if not options or not validIndex(arg.index,#options) then return end
         local item=options[arg.index]
-        if Catalog.Level(p.xp)<item.level then message(player,"Desbloqueia no nível "..item.level); return end
         local owned=p.upgrades[arg.category]
         local key=tostring(arg.index)
         if not owned[key] then
+            if Catalog.Level(p.xp)<item.level or p.rebirths<(item.rebirth or 0) then message(player,"Requer nível "..item.level.." e "..(item.rebirth or 0).." renascimentos."); return end
             if p.coins<item.price then message(player,"Moedas insuficientes"); return end
             p.coins-=item.price; owned[key]=true
         end
         p.equipped[arg.category]=arg.index
-        applyEffects(player); sync(player); message(player,item.name.." equipado")
-    elseif kind=="brush" and validIndex(arg,#Catalog.Brushes) then local b=Catalog.Brushes[arg]; if Catalog.Level(p.xp)<b.level then return end; if not p.brushes[tostring(arg)] then if p.coins<b.price then return end; p.coins-=b.price; p.brushes[tostring(arg)]=true end; p.brush=arg; sync(player)
+        applyEquipment(player); sync(player); message(player,item.name.." equipado")
+    elseif kind=="brush" and validIndex(arg,#Catalog.Brushes) then local b=Catalog.Brushes[arg]; if not p.brushes[tostring(arg)] then if Catalog.Level(p.xp)<b.level then return end; if p.coins<b.price then return end; p.coins-=b.price; p.brushes[tostring(arg)]=true end; p.brush=arg; sync(player)
     elseif kind=="saveArt" then
         local stroke=s.lastStroke; if not stroke or #p.gallery>=12 then return end
         local points={}; local origin=stroke.points[1]; for _,v in stroke.points do local d=v-origin; table.insert(points,{d.X,d.Y,d.Z}) end
@@ -355,6 +347,22 @@ action.OnServerEvent:Connect(function(player,kind,arg)
     elseif kind=="deleteArt" and validIndex(arg,#p.gallery) then table.remove(p.gallery,arg); sync(player)
     end
 end)
+for _,node in world.PigmentNodes:GetChildren() do
+    node.Prompt.Triggered:Connect(function(player)
+        local p,s=Profiles.Data[player],runtime[player]
+        local root=characterRoot(player)
+        local stage=node:GetAttribute("Stage")
+        if not p or not s or not root or (root.Position-node.Position).Magnitude>10 or not Catalog.CanTravel(stage,p.stage,p.rebirths) then return end
+        local now=os.clock()
+        if (s.harvested[node] or 0)>now then message(player,"Cristal se regenerando. Explore outro."); return end
+        s.harvested[node]=now+45
+        local mixer=Catalog.Upgrade("Mixer",p.equipped.Mixer)
+        local reward=earnXP(p,12+stage*2+mixer.harvest)
+        p.coins+=5+stage
+        s.ink=math.min(Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths).capacity,s.ink+10+mixer.harvest)
+        sync(player); message(player,"Cristal destilado: +"..reward.." XP e pigmento")
+    end)
+end
 world.Props.Recycler.RecyclePrompt.Triggered:Connect(function(player) local s=runtime[player]; local root=characterRoot(player); if s and root and (root.Position-world.Props.Recycler.Position).Magnitude<=15 then reclaim(player,s.models[#s.models]) end end)
 MarketplaceService.ProcessReceipt=function(info)
     local player=Players:GetPlayerByUserId(info.PlayerId); if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end

@@ -12,7 +12,7 @@ Sandbox multiplayer de pintura e construção 3D no Roblox. Desenvolvido para a 
 ## Sistemas
 
 - Pintura, estruturas, rampas, pontes, esculturas físicas e trampolins.
-- Oito fases progressivas cooperativas, 32 estrelas e 33 marcas, missões, XP, níveis, tintas, pincéis, moedas e galeria pessoal.
+- 14 fases progressivas cooperativas, 50 estrelas e 72 marcas, missões, XP, níveis, tintas, pincéis, moedas e galeria pessoal.
 - Criações replicadas no servidor com controle de propriedade e limites de tamanho, distância e quantidade.
 - Reciclagem de criações, salvamento de perfis e processamento de pagamentos com reconciliação de recibos.
 
@@ -22,13 +22,18 @@ A campanha percorre oito regiões: Ateliê, Bosque Prisma, Costa Coral, Jardim C
 
 O pigmento é consumido ao criar e se recupera gradualmente. Cada nível concede automaticamente +3 de capacidade, +0,15 de regeneração por segundo e +1 segundo de duração (até o nível 25). Os ganhos maiores vêm dos equipamentos permanentes comprados com moedas. As estruturas começam em 55 segundos e tornam-se mais duráveis; tinta começa em 24 segundos. O aviso visual aparece nos oito segundos finais. O menu Fases permite viajar aos checkpoints desbloqueados; a queda de uma ilha devolve o jogador ao checkpoint.
 
-## Equipamentos e treinamento
+## Renascimento e mundos
 
-- Rastros equipáveis aumentam a capacidade de pigmento de +12 a +60 e deixam um efeito visual.
-- Auras equipáveis aumentam a duração das formas de +5 a +25 segundos e aparecem para os demais jogadores.
-- As quatro esteiras no Ateliê dão XP e recarga adicional enquanto o jogador permanece sobre a plataforma. Há quatro níveis de treino, de 2 a 9 XP a cada cinco segundos.
-- O jogador compra e equipa itens no menu Melhorias; os equipamentos são salvos no perfil. É possível combinar uma aura, um rastro, um pincel e uma esteira.
-- O servidor valida nível, preço, saldo, propriedade e presença física no equipamento de treino.
+O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galeria, pincéis e equipamentos adquiridos. Cada renascimento dá +10 de pigmento máximo, +0,25 de regeneração por segundo, +2 segundos de duração e +10% de ganho de XP, até dez renascimentos. Os primeiros três desbloqueiam respectivamente Mar de Vidro (fases 9 e 10), Forja de Âmbar (11 e 12) e Nebulosa de Tinta (13 e 14), após concluir as fases anteriores e alcançar o nível requerido.
+
+## Equipamentos e exploração
+
+- Reservatórios aumentam a capacidade e aparecem como um equipamento no avatar.
+- Resinas aumentam a duração das formas e aparecem como cartuchos.
+- Misturadores aumentam a regeneração e o rendimento da destilação.
+- Cristais interativos espalhados pela campanha dão XP, moedas e pigmento. Cada cristal tem uma recarga individual de 45 segundos.
+- Equipamentos avançados são desbloqueados por nível e renascimento; os itens adquiridos nas revisões anteriores são migrados para seus equivalentes.
+- O servidor valida o saldo, propriedade, nível, renascimento e proximidade física.
 
 ## Arquivos
 
@@ -39,12 +44,13 @@ O pigmento é consumido ao criar e se recupera gradualmente. Cada nível concede
 | `Client.lua` | Interface, desenho e interações locais. |
 | `Profiles.lua` | Persistência, bloqueio de sessão e recibos. |
 | `Catalog.lua` | Ferramentas, preços e progressão. |
-| `BuildWorld.lua`, `BuildUI.lua`, `BuildStages.lua`, `BuildTraining.lua` | Geradores usados na construção inicial. |
+| `BuildWorld.lua`, `BuildUI.lua`, `BuildStages.lua`, `BuildRebirthWorlds.lua` | Geradores usados na construção inicial. |
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
-## Validação da revisão 14
+## Validação das revisões
 
-- Publicação privada confirmada no histórico do Creator Hub.
+- Revisão 16 publicada privadamente e confirmada no histórico do Creator Hub.
+- Revisão 16: dois clientes validaram renascimento, bônus, bloqueio de mundos, preservação de moeda e equipamentos, coleta de cristais com recarga e as seis novas fases. Migração de perfil antigo validada com dados simulados.
 - Revisão 14: dois clientes testaram compra e propriedade, saldo insuficiente, efeitos replicados, treino independente, redução de bônus de nível, saída da esteira e compra idempotente.
 - Revisão 12: quatro clientes simultâneos, 33 marcas, oito fases, bônus de XP e pincel, cooperação, recompensas, replicação e expiração com limpeza validados.
 - Testes anteriores: 2 e 4 clientes, permissões de remoção, estrelas independentes, ponte atravessável, galeria, reciclagem e recibos simulados.
@@ -61,9 +67,4 @@ O pigmento é consumido ao criar e se recupera gradualmente. Cada nível concede
 Universe ID: `10792822679`. Place ID: `83164753714467`.
 
 As compras são processadas no servidor pela experiência publicada, com persistência via `UpdateAsync`. Os testes no Studio usam dados isolados. A classificação da experiência é Moderada devido à criação livre visível entre jogadores; a publicação continua privada.
-
-
-
-
-
 

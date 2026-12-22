@@ -11,7 +11,7 @@ local event=ReplicatedStorage:WaitForChild("ChromaticEvent")
 local world=workspace:WaitForChild("ChromaticWorld")
 local ui=player:WaitForChild("PlayerGui"):WaitForChild("ChromaticHUD")
 local stats=ui.Stats; local tools=ui.Tools; local panel=ui.Panel; local content=panel.Content
-local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},equipped={Trail=1,Aura=1,Trainer=1},upgrades={Trail={["1"]=true},Aura={["1"]=true},Trainer={["1"]=true}}}
+local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}}}
 local mode,color,size=1,1,1
 local drawEnabled=true
 local erase=false
@@ -34,7 +34,7 @@ local function clearPreview() preview:ClearAllChildren() end
 local function stopStroke() points=nil; clearPreview() end
 local modeButtons={}
 local function refresh()
-    stats.Balance.Text=string.format("%d moedas   •   %d estrelas   •   Nv. %d",player:GetAttribute("Coins") or 0,countStars(),player:GetAttribute("Level") or 1)
+    stats.Balance.Text=string.format("%d moedas • %d★ • Nv.%d • R%d",player:GetAttribute("Coins") or 0,countStars(),player:GetAttribute("Level") or 1,player:GetAttribute("Rebirths") or 0)
     local ink=player:GetAttribute("Ink") or 0; local cap=player:GetAttribute("InkMax") or 100
     stats.Ink.Text=string.format("PIGMENTO   %d / %d",ink,cap); stats.Bar.Fill.Size=UDim2.fromScale(math.clamp(ink/cap,0,1),1)
     local stageNumber=player:GetAttribute("Stage") or 1
@@ -44,13 +44,15 @@ local function refresh()
         for j in stage.targets do
             if world:GetAttribute("Stage_"..stageNumber.."_"..j) or (profile.stageTargets or {})[tostring(j)] then done+=1 end
         end
-        stats.Mission.Text=string.format("FASE %d/%d  •  Marcas %d/%d",stageNumber,#C.Stages,done,#stage.targets)
+        if (player:GetAttribute("Rebirths") or 0)<(stage.rebirth or 0) then
+            stats.Mission.Text="Renascimento "..stage.rebirth.." libera o próximo mundo"
+        else stats.Mission.Text=string.format("FASE %d/%d  •  Marcas %d/%d",stageNumber,#C.Stages,done,#stage.targets) end
     else stats.Mission.Text="Campanha concluída! Explore e ajude." end
     for i,b in modeButtons do b.BackgroundColor3=(mode==i and not erase) and C.Colors[color].color:Lerp(bg,.28) or card; b.Text=C.Modes[i].name..(unlocked(i) and "" or ("  "..C.Modes[i].stars.."★")) end
     tools.Controls.Color.Text="Cor: "..C.Colors[color].name; tools.Controls.Color.BackgroundColor3=C.Colors[color].color:Lerp(bg,.24)
     tools.Controls:FindFirstChild("Size").Text="Pincel: "..({"P","M","G"})[size]; tools.Controls.Draw.Text=drawEnabled and "Desenhar ON" or "Desenhar OFF"
     tools.Controls.Erase.Text=erase and "Borracha ON" or "Borracha"
-    ui.Hint.Text=player:GetAttribute("Training") and "Treinando na esteira • XP e pigmento" or erase and "Toque na sua criação para apagar." or (drawEnabled and C.Modes[mode].description.." • arraste no mundo" or "Modo exploração • ative Desenhar para criar")
+    ui.Hint.Text=erase and "Toque na sua criação para apagar." or (drawEnabled and C.Modes[mode].description.." • arraste no mundo" or "Modo exploração • ative Desenhar para criar")
 end
 local function choose(i)
     if not unlocked(i) then toast("Requer "..C.Modes[i].stars.." estrelas."); return end
@@ -63,6 +65,7 @@ tools.Controls.Draw.Activated:Connect(function() stopStroke(); drawEnabled=not d
 tools.Controls.Erase.Activated:Connect(function() stopStroke(); erase=not erase; drawEnabled=true; refresh() end)
 tools.Controls.Undo.Activated:Connect(function() send("undo") end)
 local current=nil
+local rebirthConfirm=0
 local function clearRows() for _,v in content:GetChildren() do if v:IsA("GuiObject") then v:Destroy() end end end
 local function row(text,detail,callback,colorValue,buttonText)
     local f=Instance.new("Frame"); f.Name="Item"; f.Size=UDim2.new(1,-8,0,callback and 93 or 58); f.BackgroundColor3=card; f.BorderSizePixel=0; round(f); f.Parent=content
@@ -82,22 +85,38 @@ local function open(name)
     if name=="Ateliê" then
         row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 55))
         row("Nível aumenta o poder","A cada nível: +3 pigmentos, +0,15/s e +1s de duração, até o nível 25.")
-        for i,b in C.Brushes do row(b.name,string.format("Nv. %d • %d pigmentos • +%ds duração • %d moedas",b.level,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped).capacity,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped).durationBonus,b.price),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
+        for i,b in C.Brushes do row(b.name,string.format("Nv. %d • %d pigmentos • +%ds duração • %d moedas",b.level,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0).capacity,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped,player:GetAttribute("Rebirths") or 0).durationBonus,b.price),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
         for i,v in C.Colors do row(v.name,v.premium and "Pacote Aurora permanente" or (v.price.." moedas"),function() if available(i) then color=i; refresh(); panel.Visible=false; current=nil elseif not v.premium then send("buyColor",i) else toast("Disponível na loja Premium") end end,v.color,available(i) and "Usar tinta" or "Desbloquear") end
     elseif name=="Melhorias" then
-        row("Equipamentos permanentes","Equipe um rastro, uma aura e uma esteira. Combine seus bônus.",nil,lime)
-        for _,category in {"Trail","Aura","Trainer"} do
-            local heading=category=="Trail" and "Rastros • capacidade" or category=="Aura" and "Auras • duração" or "Esteiras • treino de XP"
-            row(heading,category=="Trainer" and "Entre em qualquer esteira do Ateliê para treinar." or "Efeito visível para outros jogadores.",nil,lime)
+        row("Equipamentos permanentes","Combine reservatório, resina e misturador com o seu pincel.",nil,lime)
+        for _,category in {"Reservoir","Resin","Mixer"} do
+            local heading=category=="Reservoir" and "Reservatórios • capacidade" or category=="Resin" and "Resinas • duração" or "Misturadores • recarga e destilação"
+            row(heading,category=="Mixer" and "Explore cristais de pigmento para destilar e ganhar XP." or "Equipamento físico visível no personagem.",nil,lime)
             for i,item in C.Upgrades[category] do
                 local equipped=profile.equipped[category]==i
                 local owned=profile.upgrades[category][tostring(i)]
-                local detail=category=="Trail" and "+"..item.capacity.." pigmentos" or category=="Aura" and "+"..item.duration.."s de duração" or item.xp.." XP/5s • +"..item.regen.." pigmentos/s no treino"
-                row(item.name,string.format("%s • Nv. %d • %d moedas",detail,item.level,item.price),function()
+                local detail=category=="Reservoir" and "+"..item.capacity.." pigmentos" or category=="Resin" and "+"..item.duration.."s de duração" or "+"..item.regen.." pigmentos/s • +"..item.harvest.." destilação"
+                row(item.name,string.format("%s • Nv. %d • R%d • %d moedas",detail,item.level,item.rebirth or 0,item.price),function()
                     send("upgrade",{category=category,index=i})
                 end,item.color,equipped and "Equipado" or owned and "Equipar" or "Comprar")
             end
         end
+    elseif name=="Renasc." then
+        panel.Title.Text="Renascimento"
+        local count=player:GetAttribute("Rebirths") or 0
+        local requiredLevel,requiredStage=C.RebirthRequirement(count)
+        local eligible=count<C.Rebirth.maximum and (player:GetAttribute("Level") or 1)>=requiredLevel and (player:GetAttribute("Stage") or 1)>=requiredStage
+        row("Renascimentos: "..count,string.format("Bônus permanente: +%d pigmentos • +%ds • +%d%% XP",count*C.Rebirth.capacity,count*C.Rebirth.duration,math.floor(count*C.Rebirth.xpBonus*100+.5)),nil,lime)
+        row("Renascimento cromático","Recomece no nível 1. Moedas, fases, estrelas e equipamentos continuam com você.")
+        if count<C.Rebirth.maximum then
+            row("Próximo renascimento",string.format("Nível %d e fase %d concluída. +10 pigmentos, +2s, +0,25/s e +10%% XP.",requiredLevel,requiredStage-1),eligible and function()
+                if os.clock()<rebirthConfirm then rebirthConfirm=0; send("rebirth",count)
+                else rebirthConfirm=os.clock()+8; toast("Confirme novamente para reiniciar apenas o XP.") end
+            end or nil,eligible and lime or muted,eligible and "RENASCER • CONFIRMAR" or "Bloqueado")
+        else row("Mestre cromático","Você atingiu os dez renascimentos disponíveis.",nil,lime) end
+        row("Mar de Vidro","Renascimento 1 • fases 9 e 10")
+        row("Forja de Âmbar","Renascimento 2 • fases 11 e 12")
+        row("Nebulosa de Tinta","Renascimento 3 • fases 13 e 14")
     elseif name=="Galeria" then
         row("Guardar último desenho","Até 12 projetos persistentes. Recrie a forma em outro local.",function() send("saveArt") end,lime,"Guardar")
         for i,r in profile.gallery do local m=C.Modes[r.mode]; row(m.name.." • "..C.Colors[r.color].name,"Recria à sua frente com pigmento. Use em área livre.",function() send("placeArt",i); panel.Visible=false; current=nil end,white,"Recriar desenho "..i); row("Remover projeto "..i,"Libera espaço na coleção.",function() send("deleteArt",i) end,muted,"Excluir projeto") end
@@ -105,14 +124,22 @@ local function open(name)
     elseif name=="Fases" then
         local stageNumber=player:GetAttribute("Stage") or 1
         local activeStage=player:GetAttribute("ActiveStage") or 1
+        local rebirths=player:GetAttribute("Rebirths") or 0
+        local previousWorld=nil
         for i,stage in C.Stages do
+            local region=stage.world or "Ilhas Cromáticas"
+            if region~=previousWorld then
+                row(region,(stage.rebirth or 0)>0 and "Requer renascimento "..stage.rebirth or "Mundo inicial",nil,lime)
+                previousWorld=region
+            end
             local done,stars=0,0
             for j in stage.targets do
                 if world:GetAttribute("Stage_"..i.."_"..j) or (i==stageNumber and (profile.stageTargets or {})[tostring(j)]) then done+=1 end
             end
             for _,id in stage.stars do if profile.stars[tostring(id)] then stars+=1 end end
-            local status=i<stageNumber and "Concluída" or i==stageNumber and "Disponível" or "Bloqueada"
-            row(string.format("%d  •  %s",i,stage.name),string.format("%s • %d/%d marcas • %d/%d estrelas",status,done,#stage.targets,stars,#stage.stars),i<=stageNumber and function() send("stageTravel",i); panel.Visible=false; current=nil end or nil,i<=stageNumber and lime or muted,i==activeStage and "Voltar ao checkpoint" or "Viajar para fase")
+            local canTravel=C.CanTravel(i,stageNumber,rebirths)
+            local status=rebirths<(stage.rebirth or 0) and "Requer R"..stage.rebirth or i<stageNumber and "Concluída" or i==stageNumber and "Disponível" or "Bloqueada"
+            row(string.format("%d  •  %s",i,stage.name),string.format("%s • %d/%d marcas • %d/%d estrelas",status,done,#stage.targets,stars,#stage.stars),canTravel and function() send("stageTravel",i); panel.Visible=false; current=nil end or nil,canTravel and lime or muted,i==activeStage and "Voltar ao checkpoint" or "Viajar para fase")
             if i==stageNumber then row(stage.description,"Ajude com uma marca, recolha suas estrelas e conclua com o grupo. +"..stage.reward.." moedas.") end
         end
         row("Estruturas temporárias",string.format("Estruturas %ds • tinta %ds • aviso nos últimos 8s.",player:GetAttribute("BuildDuration") or 55,player:GetAttribute("PaintDuration") or 24))
@@ -174,7 +201,6 @@ event.OnClientEvent:Connect(function(kind,a,b)
     if kind=="Profile" then profile=a; refresh(); hideStars(); if current then open(current) end
     elseif kind=="Toast" then toast(a)
     elseif kind=="Created" then toast(C.Modes[b].name.." criada!")
-    elseif kind=="TrainingXP" then toast("Treino +"..a.." XP")
     elseif kind=="Star" then hideStars()
     elseif kind=="Bounce" then
         local character=player.Character
@@ -200,19 +226,4 @@ local function layout()
     ui.Navigation.AnchorPoint=Vector2.zero; ui.Navigation.Position=UDim2.fromOffset(14,18+126*scale)
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout); layout()
-local beltClock=0
-RunService.RenderStepped:Connect(function(dt)
-    beltClock=(beltClock+dt*3)%9
-    local training=world:FindFirstChild("Training")
-    if not training then return end
-    for _,machine in training:GetChildren() do
-        local deck=machine:FindFirstChild("Deck")
-        if deck then
-            for _,part in machine:GetChildren() do
-                local offset=part:GetAttribute("BeltOffset")
-                if offset then part.Position=deck.Position+Vector3.new(0,.12,-4.5+(offset+beltClock)%9) end
-            end
-        end
-    end
-end)
 refresh(); send("sync"); task.delay(2,function() send("sync") end)

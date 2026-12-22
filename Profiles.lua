@@ -6,7 +6,7 @@ local store=live and DSS:GetDataStore("ChromaticIslesProfiles_v1")
 local rank=live and DSS:GetOrderedDataStore("ChromaticIslesXP_v1")
 local session=game.JobId
 local function defaults()
-    return {coins=150,xp=0,stars={},palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,strokes=0,builds=0,sold=0,mission=1,stage=1,stageTargets={},equipped={Trail=1,Aura=1,Trainer=1},upgrades={Trail={["1"]=true},Aura={["1"]=true},Trainer={["1"]=true}},receipts={},gallery={}}
+    return {coins=150,xp=0,stars={},palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,strokes=0,builds=0,sold=0,mission=1,stage=1,rebirths=0,lifetimeXP=0,stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}},receipts={},gallery={}}
 end
 local function copy(t)
     local out={}; for k,v in t do out[k]=type(v)=="table" and copy(v) or v end; return out
@@ -14,7 +14,15 @@ end
 local function merge(data)
     if type(data)~="table" then return defaults() end
     for k,v in defaults() do if type(data[k])~=type(v) then data[k]=v end end
-    for _,category in {"Trail","Aura","Trainer"} do
+    -- Rename prior equipment without losing purchases or the equipped tier.
+    for old,new in {Trail="Reservoir",Aura="Resin",Trainer="Mixer"} do
+        if type(data.upgrades[old])=="table" and data.upgrades[new]==nil then data.upgrades[new]=data.upgrades[old] end
+        if data.equipped[old] and data.equipped[new]==nil then data.equipped[new]=data.equipped[old] end
+        data.upgrades[old]=nil; data.equipped[old]=nil
+    end
+    data.rebirths=math.clamp(math.floor(data.rebirths),0,10)
+    data.lifetimeXP=math.max(data.lifetimeXP,data.xp)
+    for _,category in {"Reservoir","Resin","Mixer"} do
         if type(data.upgrades[category])~="table" then data.upgrades[category]={["1"]=true} end
         if type(data.equipped[category])~="number" or not data.upgrades[category][tostring(data.equipped[category])] then data.equipped[category]=1 end
     end
@@ -62,7 +70,7 @@ function Profiles.Save(player,release)
     end)
     if ok and result then reconcileReceipts(data,result.receipts) end
     Profiles.Busy[player]=nil
-    if ok and result then pcall(function() rank:UpdateAsync(tostring(player.UserId),function(old) return math.max(old or 0,snapshot.xp) end) end) end
+    if ok and result then pcall(function() rank:UpdateAsync(tostring(player.UserId),function(old) return math.max(old or 0,snapshot.lifetimeXP,snapshot.xp) end) end) end
     return ok and result~=nil
 end
 function Profiles.Receipt(player,id,amount)
