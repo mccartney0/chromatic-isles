@@ -55,7 +55,7 @@ local function sync(player)
     for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,StarBalance=starBalance(p),Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=math.floor(creationDuration(p,s,2,tint)+.5),PaintDuration=math.floor(creationDuration(p,s,1,tint)+.5),SelectedColor=tint,Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,FixerReady=p.fixerReady,DiluentUses=p.diluentUses,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
     for _,pass in Catalog.Passes do player:SetAttribute(pass.key,s.passes[pass.key]==true) end
     local ls=player:FindFirstChild("leaderstats"); if ls then ls.Stars.Value=stars; ls.Level.Value=Catalog.Level(p.xp); ls.Rebirths.Value=p.rebirths end
-    event:FireClient(player,"Profile",{palette=p.palette,selectedColor=tint,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag,inventory=p.inventory,loot=p.loot,trials=p.trials,pickupTimes=p.pickupTimes})
+    event:FireClient(player,"Profile",{palette=p.palette,selectedColor=tint,brushes=p.brushes,brush=p.brush,brushFinish=p.brushFinish,brushFinishes=p.brushFinishes,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag,inventory=p.inventory,loot=p.loot,trials=p.trials,pickupTimes=p.pickupTimes})
 end
 local function earnXP(p,amount)
     local gained=math.max(1,math.floor(amount*(1+p.rebirths*Catalog.Rebirth.xpBonus)+.5))
@@ -94,8 +94,13 @@ local function applyEquipment(player)
     local base=hand==root and Vector3.new(.95,-.35,.35) or Vector3.new(0,-.35,-.18)
     local tint=Catalog.Colors[selectedColor(p,s)]
     local upright=CFrame.Angles(0,0,math.pi/2)
-    local handle=piece("BrushHandle",Vector3.new(1.02,.2,.2),base,Color3.fromRGB(77,57,98),Enum.Material.SmoothPlastic,hand,upright);handle.Shape=Enum.PartType.Cylinder
-    local ferrule=piece("BrushFerrule",Vector3.new(.32,.38,.38),base+Vector3.new(0,-.63,0),Color3.fromRGB(229,194,126),Enum.Material.Metal,hand,upright);ferrule.Shape=Enum.PartType.Cylinder
+    local finish=Catalog.BrushFinishes[p.brushFinish] or Catalog.BrushFinishes[1]
+    local handle=piece("BrushHandle",Vector3.new(1.02,.2,.2),base,finish.handle,finish.material,hand,upright);handle.Shape=Enum.PartType.Cylinder
+    local ferrule=piece("BrushFerrule",Vector3.new(.32,.38,.38),base+Vector3.new(0,-.63,0),finish.trim,Enum.Material.Metal,hand,upright);ferrule.Shape=Enum.PartType.Cylinder
+    for i=1,finish.bands do
+        local band=piece("BrushBand"..i,Vector3.new(.08,.26,.26),base+Vector3.new(0,.42-(i-1)*.22,0),finish.trim,Enum.Material.Metal,hand,upright)
+        band.Shape=Enum.PartType.Cylinder
+    end
     local tip=piece("BrushTip",Vector3.new(.42,.65,.42),base+Vector3.new(0,-.98,0),tint.color,tint.material or Enum.Material.SmoothPlastic,hand);tip.Shape=Enum.PartType.Ball
     local reservoir=Catalog.Upgrade("Reservoir",p.equipped.Reservoir)
     local resin=Catalog.Upgrade("Resin",p.equipped.Resin)
@@ -476,6 +481,17 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         p.equipped[arg.category]=arg.index
         applyEquipment(player); sync(player); message(player,item.name.." equipado")
     elseif kind=="brush" and validIndex(arg,#Catalog.Brushes) then local b=Catalog.Brushes[arg]; if not p.brushes[tostring(arg)] then if Catalog.Level(p.xp)<b.level then return end; if not spendStars(p,b.starCost) then message(player,"Estrelas insuficientes. Conclua circuitos para ganhar mais."); return end; p.brushes[tostring(arg)]=true end; p.brush=arg; sync(player)
+    elseif kind=="brushFinish" and validIndex(arg,#Catalog.BrushFinishes) then
+        local finish=Catalog.BrushFinishes[arg]
+        local key=tostring(arg)
+        if not p.brushFinishes[key] then
+            if p.stage<finish.stage then message(player,"Desbloqueie a fase "..finish.stage.." para comprar este acabamento."); return end
+            if p.coins<finish.price then message(player,"Moedas insuficientes."); return end
+            p.coins-=finish.price
+            p.brushFinishes[key]=true
+        end
+        p.brushFinish=arg
+        applyEquipment(player);sync(player);message(player,finish.name.." equipado.")
     elseif kind=="buyConsumable" and type(arg)=="string" then
         local item=Catalog.Consumables[arg]
         if not item then return end

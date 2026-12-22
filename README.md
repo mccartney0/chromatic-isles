@@ -47,7 +47,7 @@ Cada região utiliza tipos diferentes de obstáculos: barreiras móveis, lâmina
 
 O Mar de Vidro tem marés transversais com pausas visíveis, a Forja de Âmbar tem respiradouros que avisam antes de lançar uma coluna de magma e a Nebulosa de Tinta tem anomalias gravitacionais com trajetória em oito e períodos ativos na altura do jogador.
 
-Todas as 18 fases possuem circuitos pessoais com tempo e recompensas de 3 a 11 estrelas em cada vitória. A primeira vitória também dá moedas e XP. A primeira conclusão de cada fase concede 7 a 41 estrelas adicionais. O jogador inicia junto ao monumento do circuito e passa pelos marcadores em ordem; o melhor tempo fica salvo. Há 72 pickups individuais: moedas, materiais e consumíveis, com recarga de 75 segundos por jogador.
+Todas as 18 fases possuem circuitos pessoais com tempo e recompensas de 3 a 26 estrelas em cada vitória. A primeira vitória também dá moedas e XP. A primeira conclusão de cada fase concede 7 a 41 estrelas adicionais. O jogador inicia junto ao monumento do circuito e passa pelos marcadores em ordem; o melhor tempo fica salvo. Há 72 pickups individuais: moedas, materiais e consumíveis, com recarga de 75 segundos por jogador.
 
 ## Direção de arte das ilhas
 
@@ -66,6 +66,10 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 - Diluente Econômico: reduz o custo em 25% nas próximas três criações.
 - O menu Mochila permite comprar consumíveis com moedas, usar os encontrados e vender Pó Prisma, Fragmentos de Âmbar e Relíquias Celestes.
 - Os kits de Robux têm conteúdo fixo e são armazenados no perfil; o servidor registra os recibos de forma idempotente junto às concessões.
+
+## Acabamentos de pincel
+
+O menu Ateliê e a Loja oferecem uma coleção de oito acabamentos, com prévia 3D e personalização do cabo, anéis e ferrule no avatar. O acabamento clássico é gratuito. Os sete adquiridos com moedas custam 750, 1.800, 4.200, 8.500, 15.000, 24.000 e 42.000 moedas, com desbloqueios por fase. A cor da tinta e as estatísticas do equipamento são independentes do acabamento. As compras ficam no perfil.
 
 ## Equipamentos e exploração
 
@@ -92,6 +96,8 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Revisão 45 salva e publicada privadamente. Os 12 itens de Robux foram verificados pelo MarketplaceService e Open Cloud com todos os preços aprovados. Teste individual validou compra e equipagem dos acabamentos Bambu e Cetro, saldo, bloqueios por fase e duplicação, oito prévias 3D e preservação dos atributos de pigmento. O circuito da fase 18 concedeu 26 estrelas além de três descobertas. A coleta de moedas foi validada com ocultação local e recarga de 75 segundos usando relógio sincronizado. Nenhuma compra real foi realizada.
 
 - Revisão 43 salva e publicada pelo Studio. Testes individuais confirmaram compras das três categorias, saldo de 40 para 10, capacidade +12, regeneração +0,6/s, duração +5s, ausência de bônus automático por XP e recusa de compra insuficiente. Dois circuitos concluídos concederam +3 estrelas cada e a primeira fase concedeu +7. A reconciliação isolada de recibos confirmou 425 estrelas, sem duplicação, preservação de saldo gasto e migração de perfis. Três novos produtos confirmados à venda com os preços aprovados.
 
@@ -137,6 +143,10 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 | Cartucho Duplo (+20 pigmentos e +8s) | 2130643276 | 129 |
 | Kit Criativo (3 de cada consumível) | 3750107791 | 29 |
 | Kit Mestre (10 de cada consumível) | 3750107793 | 79 |
+
+### Auditoria da economia
+
+As recompensas únicas das 18 fases somam 84.900 moedas, enquanto as 16 tintas não premium custam juntas 50.500 moedas e os sete acabamentos custam 96.250 moedas. Consumíveis são despesas repetíveis. O novo total teórico de estrelas ao concluir a campanha, descobrir todas as 65 estrelas e vencer cada circuito uma vez é 741 (432 + 65 + 244). Os melhores equipamentos equipáveis custam 1.340 estrelas e a coleção de equipamentos inteira 2.555. Os circuitos avançados foram rebalanceados de acordo com o percurso para incentivar a visita aos mundos seguintes. O Creator Dashboard registrava experiência privada, zero visitas e ausência de dados de monetização na auditoria; não é possível medir conversão ou receita real ainda.
 
 Universe ID: `10792822679`. Place ID: `83164753714467`.
 

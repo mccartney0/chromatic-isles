@@ -102,7 +102,7 @@ local function checkHazards(player,p,s,root,now)
     end
 end
 local function checkPickups(player,p,s,root)
-    local now=math.floor(time())
+    local now=math.floor(workspace:GetServerTimeNow())
     for _,node in pickups[s.activeStage] or {} do
         if (root.Position-node.Position).Magnitude>4.3 or (p.pickupTimes[node.Name] or 0)>now then continue end
         local kind,key,amount=node:GetAttribute("Kind"),node:GetAttribute("Key"),node:GetAttribute("Amount")

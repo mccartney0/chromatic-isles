@@ -7,7 +7,7 @@ local store=live and DSS:GetDataStore("ChromaticIslesProfiles_v1")
 local rank=live and DSS:GetOrderedDataStore("ChromaticIslesXP_v1")
 local session=game.JobId
 local function defaults()
-    return {coins=150,xp=0,stars={},starsSpent=0,bonusStars=0,palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,selectedColor=1,strokes=0,builds=0,sold=0,mission=1,stage=1,artistBag=true,rebirths=0,lifetimeXP=0,stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}},inventory={},loot={},pickupTimes={},trials={},fixerReady=false,diluentUses=0,receipts={},gallery={}}
+    return {coins=150,xp=0,stars={},starsSpent=0,bonusStars=0,palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,selectedColor=1,brushFinish=1,brushFinishes={["1"]=true},strokes=0,builds=0,sold=0,mission=1,stage=1,artistBag=true,rebirths=0,lifetimeXP=0,stageTargets={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}},inventory={},loot={},pickupTimes={},trials={},fixerReady=false,diluentUses=0,receipts={},gallery={}}
 end
 local function copy(t)
     local out={}; for k,v in t do out[k]=type(v)=="table" and copy(v) or v end; return out
@@ -31,6 +31,12 @@ local function merge(data)
     data.rebirths=math.clamp(math.floor(data.rebirths),0,10)
     if not math.isfinite(data.selectedColor) or data.selectedColor<1 or data.selectedColor%1~=0 then data.selectedColor=1 end
     for i=1,4 do data.palette[tostring(i)]=true end
+    data.brushFinishes["1"]=true
+    if not Catalog.BrushFinishes[data.brushFinish] or not data.brushFinishes[tostring(data.brushFinish)] then data.brushFinish=1 end
+    local now=workspace:GetServerTimeNow()
+    for key,expires in data.pickupTimes do
+        if type(expires)~="number" or not math.isfinite(expires) or expires<=now or expires>now+76 then data.pickupTimes[key]=nil end
+    end
     data.diluentUses=math.clamp(math.floor(data.diluentUses),0,3)
     data.lifetimeXP=math.max(data.lifetimeXP,data.xp)
     for _,category in {"Reservoir","Resin","Mixer"} do

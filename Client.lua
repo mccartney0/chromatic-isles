@@ -23,7 +23,7 @@ for _,viewport in ui:GetDescendants() do
     end
 end
 local stats=ui.Stats; local tools=ui.Tools; local panel=ui.Panel; local content=panel.Content
-local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},selectedColor=1,brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},inventory={},loot={},trials={},pickupTimes={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}}}
+local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},selectedColor=1,brushFinish=1,brushFinishes={["1"]=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},inventory={},loot={},trials={},pickupTimes={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}}}
 local mode,color,size=1,1,1
 local drawEnabled=true
 local erase=false
@@ -163,7 +163,8 @@ local function row(text,detail,callback,colorValue,buttonText)
     local list=Instance.new("UIListLayout",f);list.SortOrder=Enum.SortOrder.LayoutOrder;list.Padding=UDim.new(0,5)
     local l=Instance.new("TextLabel",f); l.LayoutOrder=1;l.Text=text;l.Font=Enum.Font.GothamBold;l.TextSize=15;l.TextColor3=colorValue or white;l.BackgroundTransparency=1;l.TextXAlignment=Enum.TextXAlignment.Left;l.TextWrapped=true;l.Size=UDim2.new(1,0,0,19);l.AutomaticSize=Enum.AutomaticSize.Y
     local d=Instance.new("TextLabel",f); d.LayoutOrder=2;d.Text=detail;d.TextSize=13;d.Font=Enum.Font.Gotham;d.TextColor3=muted;d.BackgroundTransparency=1;d.TextWrapped=true;d.TextXAlignment=Enum.TextXAlignment.Left;d.TextYAlignment=Enum.TextYAlignment.Top;d.Size=UDim2.new(1,0,0,17);d.AutomaticSize=Enum.AutomaticSize.Y
-    if callback then local b=button(f,"Action",buttonText or "Selecionar",callback);b.LayoutOrder=3;b.Size=UDim2.new(1,0,0,34);b.BackgroundColor3=bg;b.Selectable=true;return b end
+    if callback then local b=button(f,"Action",buttonText or "Selecionar",callback);b.LayoutOrder=3;b.Size=UDim2.new(1,0,0,34);b.BackgroundColor3=bg;b.Selectable=true;return b,f end
+    return nil,f
 end
 local priceCache={}
 local rarityColors={
@@ -236,7 +237,7 @@ local function open(name)
         if tab:IsA("TextButton") then tab.BackgroundColor3=tab.Text==name and Color3.fromRGB(76,75,112) or card end
     end
     if compact then menuOpen=false; ui.Navigation.Visible=false end
-    panel.Size=compact and UDim2.new(.78,0,name=="Tintas" and .88 or .76,0) or UDim2.new(.9,0,.79,0)
+    panel.Size=compact and UDim2.new(.78,0,(name=="Tintas" or name=="Acabamentos") and .88 or .76,0) or UDim2.new(.9,0,.79,0)
     if UserInputService.PreferredInput==Enum.PreferredInput.Gamepad then GuiService.SelectedObject=panel.Close end
     if name=="Ateliê" then
         row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 55))
@@ -244,6 +245,27 @@ local function open(name)
         row("Melhore com estrelas","Conclua fases e repita circuitos para comprar pincéis, capacidade, regeneração e duração.",function() open("Melhorias") end,lime,"Melhorias")
         for i,b in C.Brushes do row(b.name,string.format("%d pigmentos • %.1f/s • +%ds duração • %d estrelas",b.capacity,b.regen,(i-1)*4,b.starCost),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
         row("Coleção de tintas", "Compre, equipe e revenda pigmentos. Cores especiais aumentam a duração.",function() open("Tintas") end,C.Colors[color].color,"Abrir paleta")
+        row("Acabamentos do pincel","Personalize o cabo e os detalhes metálicos com moedas.",function() open("Acabamentos") end,lime,"Ver coleção")
+    elseif name=="Acabamentos" then
+        row("Acabamentos do pincel",string.format("%d moedas disponíveis • Mude o visual do pincel no personagem.",player:GetAttribute("Coins") or 0),nil,lime)
+        for i,finish in C.BrushFinishes do
+            local owned=profile.brushFinishes[tostring(i)]==true
+            local equipped=profile.brushFinish==i
+            local unlocked=(player:GetAttribute("Stage") or 1)>=finish.stage
+            local detail=owned and "Na coleção permanente" or string.format("%d moedas • fase %d",finish.price,finish.stage)
+            local _,cardFrame=row(finish.name,detail,(owned or unlocked) and function() send("brushFinish",i) end or nil,finish.trim,equipped and "Equipado" or owned and "Equipar" or "Comprar")
+            if cardFrame and cardFrame:IsA("Frame") then
+                local preview=Instance.new("ViewportFrame");preview.Name="FinishPreview";preview.LayoutOrder=0;preview.Size=UDim2.new(1,0,0,64);preview.BackgroundTransparency=1;preview.Ambient=Color3.fromRGB(185,185,185);preview.LightColor=Color3.fromRGB(255,245,230);preview.Parent=cardFrame
+                local camera=Instance.new("Camera");camera.FieldOfView=34;camera.CFrame=CFrame.lookAt(Vector3.new(.2,.3,3.1),Vector3.zero);camera.Parent=preview;preview.CurrentCamera=camera
+                local pose=CFrame.Angles(0,0,math.rad(75))
+                local function cylinder(y,length,width,c,mat)
+                    local part=Instance.new("Part");part.Shape=Enum.PartType.Cylinder;part.Size=Vector3.new(length,width,width);part.CFrame=pose*CFrame.new(0,y,0)*CFrame.Angles(0,0,math.pi/2);part.Color=c;part.Material=mat;part.Anchored=true;part.Parent=preview
+                end
+                cylinder(.22,1.5,.28,finish.handle,finish.material);cylinder(-.76,.39,.48,finish.trim,Enum.Material.Metal)
+                for band=1,finish.bands do cylinder(.86-(band-1)*.31,.095,.36,finish.trim,Enum.Material.Metal) end
+                local tip=Instance.new("Part");tip.Shape=Enum.PartType.Ball;tip.Size=Vector3.new(.55,.72,.55);tip.CFrame=pose*CFrame.new(0,-1.16,0);tip.Color=C.Colors[color].color;tip.Material=C.Colors[color].material or Enum.Material.SmoothPlastic;tip.Anchored=true;tip.Parent=preview
+            end
+        end
     elseif name=="Tintas" then
         local count=0;for i in C.Colors do if available(i) then count+=1 end end
         row("Paleta cromática • "..count.."/"..#C.Colors,string.format("%s equipada • tinta %ds • estruturas %ds",C.Colors[color].name,player:GetAttribute("PaintDuration") or 24,player:GetAttribute("BuildDuration") or 55),nil,lime)
@@ -360,10 +382,20 @@ local function open(name)
         for i,m in C.Modes do row(m.name,"Desbloqueio com "..m.stars.." estrelas • "..m.description,nil,unlocked(i) and lime or muted) end
     elseif name=="Loja" then
         row("Tintas especiais", "Adquira pigmentos com moedas ou desbloqueie as paletas Premium.",function() open("Tintas") end,C.Colors[color].color,"Abrir coleção de tintas")
+        row("Acabamentos 3D", "Use moedas para personalizar o cabo do pincel.",function() open("Acabamentos") end,lime,"Ver acabamentos")
+        row("Pacotes de estrelas","Melhorias de capacidade, regeneração e duração.",nil,lime)
+        local group="stars"
         for _,p in C.Products do
+            local nextGroup=p.stars and "stars" or p.amount and "coins" or "kits"
+            if nextGroup~=group then
+                group=nextGroup
+                if group=="coins" then row("Pacotes de moedas","Tintas, acabamentos e suprimentos.",nil,lime)
+                elseif group=="kits" then row("Kits de consumíveis","Conteúdo fixo para guardar na mochila.",nil,lime) end
+            end
             local b=row(p.name,p.description or "Pacote fixo de moedas",function() if p.id>0 then MarketplaceService:PromptProductPurchase(player,p.id) else toast("Disponível após configuração da loja Roblox") end end,lime,p.price.." Robux")
             updatePrice(b,p.id,Enum.InfoType.Product)
         end
+        row("Passes permanentes","Benefícios associados à sua conta Roblox.",nil,Color3.fromRGB(255,204,96))
         for _,pass in C.Passes do
             local owned=player:GetAttribute(pass.key)
             local b=row(pass.name,pass.description,function()

@@ -46,6 +46,16 @@ function C.ColorRefund(index)
     local tint=C.Colors[index]
     return tint and not tint.pass and math.floor((tint.price or 0)*.45) or 0
 end
+C.BrushFinishes = {
+    {name="Clássico",price=0,stage=1,handle=Color3.fromRGB(77,57,98),trim=Color3.fromRGB(229,194,126),material=Enum.Material.SmoothPlastic,bands=0},
+    {name="Bambu de Viajante",price=750,stage=1,handle=Color3.fromRGB(151,115,68),trim=Color3.fromRGB(78,132,91),material=Enum.Material.Wood,bands=1},
+    {name="Cobre da Costa",price=1800,stage=3,handle=Color3.fromRGB(173,85,64),trim=Color3.fromRGB(245,189,136),material=Enum.Material.Metal,bands=1},
+    {name="Porcelana Celeste",price=4200,stage=4,handle=Color3.fromRGB(230,238,249),trim=Color3.fromRGB(94,149,220),material=Enum.Material.Marble,bands=2},
+    {name="Prisma Esmeralda",price=8500,stage=6,handle=Color3.fromRGB(33,126,113),trim=Color3.fromRGB(163,242,213),material=Enum.Material.SmoothPlastic,bands=2},
+    {name="Âmbar da Forja",price=15000,stage=11,handle=Color3.fromRGB(131,60,38),trim=Color3.fromRGB(255,169,68),material=Enum.Material.Metal,bands=3},
+    {name="Observador Nebular",price=24000,stage=13,handle=Color3.fromRGB(54,36,104),trim=Color3.fromRGB(193,125,255),material=Enum.Material.Metal,bands=3},
+    {name="Cetro da Coroa",price=42000,stage=17,handle=Color3.fromRGB(39,53,83),trim=Color3.fromRGB(255,216,131),material=Enum.Material.Metal,bands=4},
+}
 C.Brushes = {
     {name="Pincel de viagem", starCost=0,level=1, capacity=100, regen=8},
     {name="Pincel Fluido", starCost=15,level=1, capacity=130, regen=8.7},
@@ -366,7 +376,8 @@ function C.TrialDuration(stage)
     return 115+(stage-15)*5
 end
 function C.TrialReward(stage) return 100+stage*45 end
-function C.TrialStars(stage) return 2+math.ceil(stage/2) end
+local trialStars={3,3,4,4,5,10,11,13,14,15,16,17,18,19,20,22,24,26}
+function C.TrialStars(stage) return trialStars[stage] or 0 end
 function C.StageStars(stage) return 5+stage*2 end
 C.Passes = {
     {key="PassAurora",id=2130823175,name="Pacote Aurora",price=199,description="Tintas Aurora e Ouro, acabamento luminoso e +6s de duração ao usar essas tintas."},
