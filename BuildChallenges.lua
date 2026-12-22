@@ -58,18 +58,19 @@ local function circuitBeacon(start)
 end
 local patterns=C.HazardPatterns
 local hazardNames=C.HazardNames
-local hazardColors={Sweep=Color3.fromRGB(255,160,84),Spinner=Color3.fromRGB(245,104,124),Pulse=Color3.fromRGB(255,85,105),Drop=Color3.fromRGB(255,182,100),Orbit=Color3.fromRGB(177,130,255),Wind=Color3.fromRGB(114,221,251)}
+local hazardColors={Sweep=Color3.fromRGB(255,160,84),Spinner=Color3.fromRGB(245,104,124),Pulse=Color3.fromRGB(255,85,105),Drop=Color3.fromRGB(255,182,100),Orbit=Color3.fromRGB(177,130,255),Wind=Color3.fromRGB(114,221,251),Tide=Color3.fromRGB(90,225,236),Ember=Color3.fromRGB(255,135,46),Gravity=Color3.fromRGB(197,118,255)}
 for i,stage in C.Stages do
     local group=Instance.new("Folder",hazards);group.Name=tostring(i)
     for j,kind in patterns[i] do
         local target=stage.targets[math.min(#stage.targets,j+1)]
-        local pos=safeGround(target,Vector3.new(0,0,j%2==0 and 6 or -6))+Vector3.new(0,kind=="Pulse" and .45 or 2.1,0)
-        local size=kind=="Spinner" and Vector3.new(11,1.1,1.1) or kind=="Pulse" and Vector3.new(7,.55,7) or kind=="Drop" and Vector3.new(4,4,4) or kind=="Orbit" and Vector3.new(3.4,3.4,3.4) or Vector3.new(2.8,3,7)
-        local p=object(group,kind.."_"..j,pos,size,hazardColors[kind],Enum.Material.Neon,kind=="Orbit" and Enum.PartType.Ball or nil)
+        local floorHazard=kind=="Pulse" or kind=="Ember"
+        local pos=safeGround(target,Vector3.new(0,0,j%2==0 and 6 or -6))+Vector3.new(0,floorHazard and .45 or 2.1,0)
+        local size=kind=="Spinner" and Vector3.new(11,1.1,1.1) or kind=="Pulse" and Vector3.new(7,.55,7) or kind=="Drop" and Vector3.new(4,4,4) or (kind=="Orbit" or kind=="Gravity") and Vector3.new(3.4,3.4,3.4) or kind=="Tide" and Vector3.new(11,2.5,1.5) or kind=="Ember" and Vector3.new(5,.35,5) or Vector3.new(2.8,3,7)
+        local p=object(group,kind.."_"..j,pos,size,hazardColors[kind],Enum.Material.Neon,(kind=="Orbit" or kind=="Gravity") and Enum.PartType.Ball or nil)
         p:SetAttribute("Kind",kind);p:SetAttribute("Origin",pos);p:SetAttribute("Stage",i);p:SetAttribute("Speed",.8+i*.065);p:SetAttribute("Span",5+i*.24);p:SetAttribute("Phase",j*1.77+i*.29)
         label(p,hazardNames[kind],Color3.fromRGB(255,235,207),42)
-        if kind=="Drop" or kind=="Pulse" then
-            local warning=object(group,"Warning_"..j,pos-Vector3.new(0,kind=="Pulse" and .32 or 1.95,0),Vector3.new(5,.12,5),Color3.fromRGB(255,200,84),Enum.Material.Neon)
+        if kind=="Drop" or floorHazard then
+            local warning=object(group,"Warning_"..j,pos-Vector3.new(0,floorHazard and .32 or 1.95,0),Vector3.new(5,.12,5),Color3.fromRGB(255,200,84),Enum.Material.Neon)
             warning.Transparency=.55;warning:SetAttribute("WarningFor",p.Name)
         end
     end

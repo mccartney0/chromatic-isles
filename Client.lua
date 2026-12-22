@@ -5,6 +5,7 @@ local GuiService=game:GetService("GuiService")
 local RunService=game:GetService("RunService")
 local MarketplaceService=game:GetService("MarketplaceService")
 local TweenService=game:GetService("TweenService")
+local Lighting=game:GetService("Lighting")
 local player=Players.LocalPlayer
 local C=require(ReplicatedStorage:WaitForChild("ChromaticCatalog"))
 local remote=ReplicatedStorage:WaitForChild("ChromaticAction")
@@ -563,9 +564,59 @@ ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 ui.MenuToggle.Activated:Connect(function() menuOpen=not menuOpen; layout() end)
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 local expiryNotified=setmetatable({}, {__mode="k"})
+-- Each player sees the atmosphere of the island they are actually exploring.
+-- Only two tweens run on biome transitions; no per-frame lighting updates.
+local biomeAtmospheres={
+    {Color3.fromRGB(205,232,255),Color3.fromRGB(224,218,250),Color3.fromRGB(255,255,255),.16},
+    {Color3.fromRGB(188,236,196),Color3.fromRGB(214,229,152),Color3.fromRGB(239,255,236),.18},
+    {Color3.fromRGB(255,209,193),Color3.fromRGB(230,163,174),Color3.fromRGB(255,244,232),.17},
+    {Color3.fromRGB(205,204,255),Color3.fromRGB(163,177,236),Color3.fromRGB(241,239,255),.19},
+    {Color3.fromRGB(158,209,247),Color3.fromRGB(148,175,239),Color3.fromRGB(225,244,255),.17},
+    {Color3.fromRGB(171,235,205),Color3.fromRGB(138,205,179),Color3.fromRGB(230,255,240),.17},
+    {Color3.fromRGB(250,184,183),Color3.fromRGB(214,136,153),Color3.fromRGB(255,236,232),.19},
+    {Color3.fromRGB(231,225,208),Color3.fromRGB(185,176,211),Color3.fromRGB(255,248,232),.16},
+    {Color3.fromRGB(158,228,235),Color3.fromRGB(108,189,219),Color3.fromRGB(226,253,255),.22},
+    {Color3.fromRGB(251,186,135),Color3.fromRGB(205,108,89),Color3.fromRGB(255,237,217),.22},
+    {Color3.fromRGB(193,165,244),Color3.fromRGB(133,111,221),Color3.fromRGB(237,225,255),.24},
+    {Color3.fromRGB(191,225,255),Color3.fromRGB(144,191,223),Color3.fromRGB(233,249,255),.17},
+    {Color3.fromRGB(255,230,180),Color3.fromRGB(210,192,230),Color3.fromRGB(255,247,218),.17},
+}
+local function biomeIndex(stage)
+    if stage<=8 then return stage end
+    return math.min(13,9+math.floor((stage-9)/2))
+end
+local ambient=Lighting:FindFirstChildOfClass("Atmosphere")
+local biomeColor=Instance.new("ColorCorrectionEffect")
+biomeColor.Name="LocalBiomeColor";biomeColor.Parent=Lighting
+local ambientTween,colorTween
+local visualStage,visualBiome
+local function updateBiome(position)
+    local nearest,dist=nil,math.huge
+    for i,stage in C.Stages do
+        local d=(position-stage.center).Magnitude
+        if d<dist then nearest,dist=i,d end
+    end
+    if visualStage then
+        local priorDistance=(position-C.Stages[visualStage].center).Magnitude
+        if priorDistance<dist+12 then nearest=visualStage end
+    end
+    visualStage=nearest
+    local biome=biomeIndex(nearest)
+    if visualBiome==biome then return end
+    visualBiome=biome
+    local colors=biomeAtmospheres[biome]
+    local info=TweenInfo.new(1.3,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut)
+    if colorTween then colorTween:Cancel() end
+    colorTween=TweenService:Create(biomeColor,info,{TintColor=colors[3]});colorTween:Play()
+    if ambient then
+        if ambientTween then ambientTween:Cancel() end
+        ambientTween=TweenService:Create(ambient,info,{Color=colors[1],Decay=colors[2],Density=colors[4]});ambientTween:Play()
+    end
+end
 local function updateWorldLabels()
     local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     if not root then return end
+    updateBiome(root.Position)
     local floor=supportAt(root.Position,0,7)
     local owner=floor and floor.Instance:FindFirstAncestorOfClass("Model")
     if owner and owner.Parent==world.Creations and owner:GetAttribute("Fading") and not expiryNotified[owner] then

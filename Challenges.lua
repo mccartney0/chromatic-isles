@@ -27,6 +27,28 @@ local function animate(h,now)
         part.CFrame=CFrame.new(origin)*CFrame.Angles(0,t,0)
     elseif kind=="Orbit" then
         part.CFrame=CFrame.new(origin+Vector3.new(math.cos(t)*h.span,0,math.sin(t)*h.span))
+    elseif kind=="Tide" then
+        -- A sweeping cross-current pauses visibly before reversing.
+        local cycle=(t*.19)%1
+        active=cycle>=.18 and cycle<.82
+        part.Position=origin+Vector3.new(0,0,math.sin((cycle-.5)*math.pi)*h.span)
+        part.Transparency=active and .12 or .65
+        part.Color=active and Color3.fromRGB(90,225,236) or warningColor
+    elseif kind=="Gravity" then
+        -- The anomaly follows a figure eight, dipping to player height twice per cycle.
+        local height=2.1+math.cos(t*2)*2
+        part.Position=origin+Vector3.new(math.sin(t)*h.span*.8,height,math.sin(t*2)*h.span*.65)
+        active=height<2.9
+        part.Transparency=active and .08 or .45
+        part.Color=active and Color3.fromRGB(197,118,255) or Color3.fromRGB(123,118,207)
+    elseif kind=="Ember" then
+        -- A fixed vent warns before launching a short vertical column.
+        local cycle=(t*.20)%1
+        active=cycle>=.52 and cycle<.76
+        part.Size=Vector3.new(5,active and 8 or .35,5)
+        part.Position=origin+Vector3.new(0,active and 3.7 or -.12,0)
+        part.Color=active and Color3.fromRGB(255,135,46) or cycle>=.28 and warningColor or Color3.fromRGB(126,68,53)
+        part.Transparency=active and .08 or .48
     elseif kind=="Pulse" then
         local cycle=(t*.24)%1
         active=cycle>=.5 and cycle<.8
@@ -62,13 +84,15 @@ local function checkHazards(player,p,s,root,now)
         local penalty=8+math.floor(s.activeStage*1.35)
         s.ink=math.max(0,s.ink-penalty)
         if s.trial then s.trial.deadline-=3 end
-        if h.kind=="Pulse" or h.kind=="Drop" then
+        if h.kind=="Pulse" or h.kind=="Drop" or h.kind=="Ember" then
             root.CFrame=CFrame.new(s.checkpoint or Catalog.Stages[s.activeStage].spawn)
             root.AssemblyLinearVelocity=Vector3.zero
         else
             local direction=Vector3.new(root.Position.X-h.part.Position.X,0,root.Position.Z-h.part.Position.Z)
             direction=direction.Magnitude>.1 and direction.Unit or Vector3.new(1,0,0)
-            local impulse=direction*(h.kind=="Wind" and 27 or 18)+Vector3.new(0,9,0)
+            local force=h.kind=="Wind" and 27 or h.kind=="Tide" and 22 or 18
+            local lift=h.kind=="Gravity" and 24 or 9
+            local impulse=direction*force+Vector3.new(0,lift,0)
             root.AssemblyLinearVelocity=impulse
             context.event:FireClient(player,"HazardPush",impulse)
         end

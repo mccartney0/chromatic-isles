@@ -324,11 +324,11 @@ C.Products = {
 }
 C.HazardPatterns = {
     {},{"Sweep"},{"Pulse"},{"Spinner"},{"Drop"},{"Sweep","Spinner"},{"Pulse","Drop"},{"Spinner","Pulse"},
-    {"Sweep","Spinner"},{"Sweep","Drop"},{"Pulse","Drop"},{"Pulse","Drop","Sweep"},
-    {"Orbit","Spinner"},{"Orbit","Drop","Pulse"},{"Wind","Sweep"},{"Wind","Drop","Pulse"},
+    {"Tide","Spinner"},{"Tide","Drop"},{"Ember","Drop"},{"Ember","Drop","Sweep"},
+    {"Gravity","Spinner"},{"Gravity","Drop","Pulse"},{"Wind","Sweep"},{"Wind","Drop","Pulse"},
     {"Spinner","Orbit","Pulse"},{"Wind","Drop","Spinner","Pulse"},
 }
-C.HazardNames={Sweep="Barreiras móveis",Spinner="Lâminas giratórias",Pulse="Pulsos de pigmento",Drop="Cristais em queda",Orbit="Prismas em órbita",Wind="Rajadas de vento"}
+C.HazardNames={Sweep="Barreiras móveis",Spinner="Lâminas giratórias",Pulse="Pulsos de pigmento",Drop="Cristais em queda",Orbit="Prismas em órbita",Wind="Rajadas de vento",Tide="Maré de vidro",Ember="Respiradouro de magma",Gravity="Anomalia gravitacional"}
 function C.TrialDuration(stage)
     if stage<=5 then return 42+stage*4 end
     if stage<=14 then return 75+(stage-6)*3 end

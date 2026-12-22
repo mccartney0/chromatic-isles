@@ -38,7 +38,17 @@ As quatro fases finais apresentam abismos, terraços de altura crescente, uma mu
 
 Cada região utiliza tipos diferentes de obstáculos: barreiras móveis, lâminas giratórias, pulsos de pigmento, cristais em queda, prismas em órbita e rajadas de vento. Há 36 obstáculos animados no servidor. O início é seguro e a quantidade e velocidade aumentam nas regiões avançadas. Contato consome pigmento, causa empurrão ou devolve ao checkpoint. Durante circuitos, o contato também desconta três segundos.
 
+O Mar de Vidro tem marés transversais com pausas visíveis, a Forja de Âmbar tem respiradouros que avisam antes de lançar uma coluna de magma e a Nebulosa de Tinta tem anomalias gravitacionais com trajetória em oito e períodos ativos na altura do jogador.
+
 Todas as 18 fases possuem circuitos pessoais com tempo e recompensas de primeira conclusão. O jogador inicia junto ao monumento do circuito e passa pelos marcadores em ordem; o melhor tempo fica salvo. Há 72 pickups individuais: moedas, materiais e consumíveis, com recarga de 75 segundos por jogador.
+
+## Direção de arte das ilhas
+
+A revisão 35 redesenha 56 bases de ilhas com 13 paletas e silhuetas, 18 monumentos regionais, 46 bordas caminháveis de terreno e iluminação atmosférica local por região. `BuildIslandScenery.lua` aplica a decoração; `BuildIslandTerrainFallback.lua` constrói a versão nativa publicada. A iluminação acompanha a localização de cada jogador sem sincronizar o céu entre clientes.
+
+O kit de terreno original foi criado pelo Blender MCP em `IslandTerrainKit.blend` e `IslandTerrainKit.glb`, com 26 meshes de 140 a 236 triângulos cada, 4.888 triângulos no total. `BuildIslandMeshes.py` gera a geometria e `IslandTerrainGeometry.json` registra dimensões e orçamento. `BuildIslandTerrain.lua` prepara a substituição de bases após importar e organizar o kit em `ServerStorage.ChromaticIslandTemplates`. O upload do GLB ainda está pendente de autorização de acesso à pasta no Roblox MCP, portanto a revisão 35 usa as bases nativas já verificadas.
+
+Validação desta revisão no Studio: 138 amostras de raycast sobre as 46 novas bordas, todas válidas; três novas mecânicas observadas em seus ciclos ativos e de aviso; atmosfera regional confirmada no cliente; 65 estrelas e 95 marcas preservadas; cerca de 60 FPS no desktop em teste individual. O mapa possui 1.525 partes e 143 partes com sombras, contra 213 na revisão anterior. Revisão 35 publicada privadamente e confirmada no Creator Hub.
 
 ## Consumíveis e mochila
 
