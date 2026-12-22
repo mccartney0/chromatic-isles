@@ -37,7 +37,7 @@ local function disk(parent,name,position,color,radius)
     part.Shape=Enum.PartType.Cylinder; part.CFrame=CFrame.new(position)*CFrame.Angles(0,0,math.pi/2);part.Transparency=.35
     return part
 end
-for i=15,#C.Stages do
+for i=15,18 do
     local stage=C.Stages[i];local theme=styles[i-14]
     local folder=Instance.new("Folder",geometry);folder.Name="Stage_"..i
     for index,platform in stage.route do

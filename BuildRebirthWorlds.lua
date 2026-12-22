@@ -51,7 +51,7 @@ local function star(id,pos,requiredRebirth)
     local marker=world.Stars.Star_1:Clone(); marker.Name="Star_"..id
     marker:SetAttribute("StarId",id); marker:SetAttribute("RequiredRebirth",requiredRebirth); marker.Position=pos; marker.Parent=world.Stars
 end
-for i=9,#C.Stages do
+for i=9,14 do
     local stage=C.Stages[i];local theme=themes[stage.rebirth]
     local group=Instance.new("Folder",geometry); group.Name="Stage_"..i
     local center=stage.center

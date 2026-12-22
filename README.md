@@ -18,7 +18,7 @@ Sandbox multiplayer de pintura e construção 3D no Roblox. Desenvolvido para a 
 
 - Pintura, estruturas, rampas, pontes, esculturas físicas e trampolins.
 - Revisão 39: desenho espacial por arraste, com modo automático e modo 3D Livre. Teste no Studio validou traços com curvas no chão, curvas e segmentos verticais suspensos, clique sem criação, ponte automática, limite de pigmento e recriação espacial na galeria.
-- 18 fases progressivas cooperativas, 65 estrelas e 95 marcas, missões, XP, níveis, tintas, pincéis, moedas e galeria pessoal.
+- 24 fases progressivas cooperativas, 89 estrelas e 137 marcas, missões, XP, níveis, tintas, pincéis, moedas e galeria pessoal.
 - Criações replicadas no servidor com controle de propriedade e limites de tamanho, distância e quantidade.
 - Reciclagem de criações, salvamento de perfis e processamento de pagamentos com reconciliação de recibos.
 
@@ -37,17 +37,29 @@ Paleta Mineral (49 Robux) inclui Rubelita, Malaquita e Opala, com +4 segundos po
 
 O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galeria, pincéis e equipamentos adquiridos. Cada renascimento dá +10 de pigmento máximo, +0,25 de regeneração por segundo, +2 segundos de duração e +10% de ganho de XP, até dez renascimentos. Os cinco primeiros desbloqueiam respectivamente Mar de Vidro (fases 9 e 10), Forja de Âmbar (11 e 12), Nebulosa de Tinta (13 e 14), Cordilheira dos Ventos (15 e 16) e Coroa Celestial (17 e 18), após concluir as fases anteriores e alcançar o nível requerido.
 
+## Viagens entre mundos e expansão
+
+O jogador usa a opção Mundos no menu Fases ou interage com um dos nove portais físicos. A viagem ocorre no mesmo servidor, com pré-carregamento da região de destino, checkpoint e validação da fase e do renascimento exigidos. As três novas regiões incluem seis fases, 24 estrelas, 42 marcas, 21 obstáculos adicionais e seis circuitos. As ilhas têm geometria nativa leve, streaming atômico e iluminação regional.
+
+| Mundo | Fases | Renascimento | Mecânicas |
+|---|---|---:|---|
+| Bosque Lumina | 19–20 | 6 | Selos por cor, pontes inclinadas e esporos que reduzem a regeneração por oito segundos. |
+| Deserto dos Espelhos | 21–22 | 7 | Contrapesos físicos, raios giratórios e selos solares. |
+| Relógio Astral | 23–24 | 8 | Circuito obrigatório para concluir a fase e anomalias que descontam oito segundos. |
+
+O gerador `BuildExpansionWorlds.lua` monta as ilhas e portais. `BuildChallenges.lua` gera os circuitos, pickups e armadilhas. As receitas usam materiais e cores iniciais acessíveis ao jogador e os pontos de construção ficam sobre superfícies reais.
+
 ## Fases de altitude
 
 As quatro fases finais apresentam abismos, terraços de altura crescente, uma muralha e portões de contrapeso. O jogador desenha entre as marcas A e B, respeitando ferramenta, comprimento e espessura exigidos. Rampas precisam acompanhar o eixo da subida, pontes alcançar a margem oposta, esculturas repousar nas placas de peso e plataformas de impulso lançar jogadores para terraços elevados. O servidor valida cada receita; o portão abre para o grupo. Checkpoints pessoais recuperam quedas durante a escalada. A última fase chega a 205m de altitude.
 
 ## Armadilhas e circuitos
 
-Cada região utiliza tipos diferentes de obstáculos: barreiras móveis, lâminas giratórias, pulsos de pigmento, cristais em queda, prismas em órbita e rajadas de vento. Há 36 obstáculos animados no servidor. O início é seguro e a quantidade e velocidade aumentam nas regiões avançadas. Contato consome pigmento, causa empurrão ou devolve ao checkpoint. Durante circuitos, o contato também desconta três segundos.
+Cada região utiliza tipos diferentes de obstáculos: barreiras móveis, lâminas giratórias, pulsos de pigmento, cristais em queda, prismas em órbita e rajadas de vento. Há 57 obstáculos animados no servidor. O início é seguro e a quantidade e velocidade aumentam nas regiões avançadas. Contato consome pigmento, causa empurrão ou devolve ao checkpoint. Durante circuitos, o contato também desconta três segundos.
 
 O Mar de Vidro tem marés transversais com pausas visíveis, a Forja de Âmbar tem respiradouros que avisam antes de lançar uma coluna de magma e a Nebulosa de Tinta tem anomalias gravitacionais com trajetória em oito e períodos ativos na altura do jogador.
 
-Todas as 18 fases possuem circuitos pessoais com tempo e recompensas de 3 a 26 estrelas em cada vitória. A primeira vitória também dá moedas e XP. A primeira conclusão de cada fase concede 7 a 41 estrelas adicionais. O jogador inicia junto ao monumento do circuito e passa pelos marcadores em ordem; o melhor tempo fica salvo. Há 72 pickups individuais: moedas, materiais e consumíveis, com recarga de 75 segundos por jogador.
+Todas as 24 fases possuem circuitos pessoais com tempo e recompensas de 3 a 42 estrelas em cada vitória. A primeira vitória também dá moedas e XP. A primeira conclusão de cada fase concede 7 a 53 estrelas adicionais. O jogador inicia junto ao monumento do circuito e passa pelos marcadores em ordem; o melhor tempo fica salvo. Há 96 pickups individuais: moedas, materiais e consumíveis, com recarga de 75 segundos por jogador.
 
 ## Direção de arte das ilhas
 
@@ -92,10 +104,12 @@ O menu Ateliê e a Loja oferecem uma coleção de oito acabamentos, com prévia 
 | `Client.lua` | Interface, desenho e interações locais. |
 | `Profiles.lua` | Persistência, bloqueio de sessão e recibos. |
 | `Catalog.lua` | Ferramentas, preços e progressão. |
-| `BuildWorld.lua`, `BuildUI.lua`, `BuildStages.lua`, `BuildRebirthWorlds.lua`, `BuildAltitudeCourses.lua`, `BuildChallenges.lua` | Geradores usados na construção inicial. |
+| `BuildWorld.lua`, `BuildUI.lua`, `BuildStages.lua`, `BuildRebirthWorlds.lua`, `BuildAltitudeCourses.lua`, `BuildExpansionWorlds.lua`, `BuildChallenges.lua` | Geradores usados na construção inicial. |
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Revisão 47 publicada privadamente. Validação de seis destinos e de todos os pontos A/B e inclinações das novas pontes por raycast. Teste individual passou pelo portal, confirmou bloqueio por renascimento, selos com cor errada e correta, construiu e atravessou fisicamente uma ponte no Bosque Lumina, reduziu a regeneração de 7,8 para 3,9/s com esporos, abriu o portão do Deserto com uma escultura e confirmou que a fase 23 só avança após o circuito. O circuito da fase 23 concedeu 38 estrelas e a fase 51, totalizando 89. Foram preservadas as 18 fases originais.
 
 - Revisão 45 salva e publicada privadamente. Os 12 itens de Robux foram verificados pelo MarketplaceService e Open Cloud com todos os preços aprovados. Teste individual validou compra e equipagem dos acabamentos Bambu e Cetro, saldo, bloqueios por fase e duplicação, oito prévias 3D e preservação dos atributos de pigmento. O circuito da fase 18 concedeu 26 estrelas além de três descobertas. A coleta de moedas foi validada com ocultação local e recarga de 75 segundos usando relógio sincronizado. Nenhuma compra real foi realizada.
 

@@ -49,6 +49,24 @@ local function animate(h,now)
         part.Position=origin+Vector3.new(0,active and 3.7 or -.12,0)
         part.Color=active and Color3.fromRGB(255,135,46) or cycle>=.28 and warningColor or Color3.fromRGB(126,68,53)
         part.Transparency=active and .08 or .48
+    elseif kind=="Spore" then
+        local cycle=(t*.17)%1
+        active=cycle>.38 and cycle<.78
+        part.Size=Vector3.new(active and 8 or 3,active and 4 or 2,active and 8 or 3)
+        part.Color=active and Color3.fromRGB(134,241,110) or Color3.fromRGB(103,132,121)
+        part.Transparency=active and .32 or .68
+    elseif kind=="MirrorBeam" then
+        local cycle=(t*.18)%1
+        active=cycle>.25 and cycle<.82
+        part.CFrame=CFrame.new(origin)*CFrame.Angles(0,t*.6,0)
+        part.Color=active and Color3.fromRGB(255,228,116) or warningColor
+        part.Transparency=active and .08 or .68
+    elseif kind=="Chrono" then
+        local cycle=(t*.18)%1
+        active=cycle>.35 and cycle<.78
+        part.Position=origin+Vector3.new(math.sin(t)*h.span*.65,0,math.cos(t)*h.span*.65)
+        part.Color=active and Color3.fromRGB(255,108,210) or Color3.fromRGB(101,133,236)
+        part.Transparency=active and .08 or .65
     elseif kind=="Pulse" then
         local cycle=(t*.24)%1
         active=cycle>=.5 and cycle<.8
@@ -83,7 +101,11 @@ local function checkHazards(player,p,s,root,now)
         s.hazardNext=now+2
         local penalty=8+math.floor(s.activeStage*1.35)
         s.ink=math.max(0,s.ink-penalty)
-        if s.trial then s.trial.deadline-=3 end
+        if s.trial then s.trial.deadline-=h.kind=="Chrono" and 8 or 3 end
+        if h.kind=="Spore" then
+            s.regenPenaltyUntil=now+8
+            context.sync(player);context.message(player,"Esporos! Regeneração reduzida por 8 segundos.");return
+        end
         if h.kind=="Pulse" or h.kind=="Drop" or h.kind=="Ember" then
             root.CFrame=CFrame.new(s.checkpoint or Catalog.Stages[s.activeStage].spawn)
             root.AssemblyLinearVelocity=Vector3.zero
@@ -147,7 +169,7 @@ local function checkTrial(player,p,s,root,now)
             p.coins+=reward;context.earnXP(p,30+trial.stage*8)
             context.message(player,"CIRCUITO CONCLUÍDO em "..elapsed.."s! +"..reward.." moedas e +"..stars.." estrelas")
         else context.message(player,"Circuito concluído em "..elapsed.."s • recorde "..p.trials[key].."s • +"..stars.." estrelas") end
-        Challenges.Cancel(player,s);context.sync(player)
+        Challenges.Cancel(player,s);context.sync(player);context.checkStage(player)
     end
 end
 function Challenges.UpdatePlayer(player,p,s,root)
@@ -157,8 +179,8 @@ function Challenges.UpdatePlayer(player,p,s,root)
     checkPickups(player,p,s,root)
     checkTrial(player,p,s,root,now)
 end
-function Challenges.Start(runtime,profiles,sync,earnXP,rootFor,message,event)
-    context={runtime=runtime,profiles=profiles,sync=sync,earnXP=earnXP,rootFor=rootFor,message=message,event=event}
+function Challenges.Start(runtime,profiles,sync,earnXP,rootFor,message,event,checkStage)
+    context={runtime=runtime,profiles=profiles,sync=sync,earnXP=earnXP,rootFor=rootFor,message=message,event=event,checkStage=checkStage}
     for i=1,#Catalog.Stages do
         hazards[i]={};pickups[i]={}
         local hazardGroup=world.WorldHazards:FindFirstChild(tostring(i))

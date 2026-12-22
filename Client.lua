@@ -89,7 +89,7 @@ local function refresh()
             if world:GetAttribute("Stage_"..activeStage.."_"..i) or (activeStage==stageNumber and profile.stageTargets[tostring(i)]) then marks+=1 end
         end
         for _,id in active.stars do if profile.stars[tostring(id)] then stars+=1 end end
-        ui.StageCard.Objective.Text=string.format("%d/%d marcas  •  %d/%d estrelas",marks,#active.targets,stars,#active.stars)
+        ui.StageCard.Objective.Text=string.format("%d/%d marcas  •  %d/%d estrelas%s",marks,#active.targets,stars,#active.stars,active.requireTrial and (profile.trials[tostring(activeStage)] and " • corrida ✓" or " • corrida pendente") or "")
     end
     local stage=C.Stages[stageNumber]
     if stage then
@@ -280,7 +280,7 @@ local function open(name)
         end
     elseif name=="Melhorias" then
         row("Equipamentos permanentes","Combine reservatório, resina e misturador com o seu pincel.",nil,lime)
-        row("Estrelas para melhorias",string.format("%d disponíveis • %d/65 descobertas. Repita circuitos para ganhar mais.",player:GetAttribute("StarBalance") or 0,countStars()),nil,lime)
+        row("Estrelas para melhorias",string.format("%d disponíveis • %d/%d descobertas. Repita circuitos para ganhar mais.",player:GetAttribute("StarBalance") or 0,countStars(),C.StarCount),nil,lime)
         row("Comprar estrelas","Pacotes de 25, 100 e 300 estrelas.",function() open("Loja") end,lime,"Ver pacotes")
         for _,category in {"Reservoir","Mixer","Resin"} do
             local heading=category=="Reservoir" and "Reservatórios • capacidade" or category=="Resin" and "Resinas • duração" or "Misturadores • recarga e destilação"
@@ -309,11 +309,9 @@ local function open(name)
                 else rebirthConfirm=os.clock()+8; toast("Confirme novamente para reiniciar apenas o XP.") end
             end or nil,eligible and lime or muted,eligible and "RENASCER • CONFIRMAR" or "Bloqueado")
         else row("Mestre cromático","Você atingiu os dez renascimentos disponíveis.",nil,lime) end
-        row("Mar de Vidro","Renascimento 1 • fases 9 e 10")
-        row("Forja de Âmbar","Renascimento 2 • fases 11 e 12")
-        row("Nebulosa de Tinta","Renascimento 3 • fases 13 e 14")
-        row("Cordilheira dos Ventos","Renascimento 4 • fases 15 e 16")
-        row("Coroa Celestial","Renascimento 5 • fases 17 e 18")
+        for _,region in C.Worlds do
+            if region.rebirth>0 then row(region.name,string.format("Renascimento %d • fases %d a %d",region.rebirth,region.first,region.last)) end
+        end
     elseif name=="Mochila" then
         row("Consumíveis de pintura","Use os itens coletados ou compre unidades com suas moedas.",nil,lime)
         for _,key in {"Fixer","Refill","Diluent"} do
@@ -331,7 +329,18 @@ local function open(name)
         row("Guardar último desenho",string.format("%d/%d projetos persistentes. Recrie a forma em outro local.",#profile.gallery,player:GetAttribute("GalleryCapacity") or 12),function() send("saveArt") end,lime,"Guardar")
         for i,r in profile.gallery do local m=C.Modes[r.mode]; row(m.name.." • "..C.Colors[r.color].name,"Recria à sua frente com pigmento. Use em área livre.",function() send("placeArt",i); panel.Visible=false; current=nil end,white,"Recriar desenho "..i); row("Remover projeto "..i,"Libera espaço na coleção.",function() send("deleteArt",i) end,muted,"Excluir projeto") end
         row("Reciclagem","Recicle a última criação no ateliê para receber moedas.")
+    elseif name=="Mundos" then
+        local unlockedStage=player:GetAttribute("Stage") or 1
+        local rebirths=player:GetAttribute("Rebirths") or 0
+        row("Portais cromáticos","Viaje entre as regiões descobertas e reencontre seus amigos no mesmo servidor.",nil,lime)
+        for _,region in C.Worlds do
+            local canTravel=C.CanTravel(region.first,unlockedStage,rebirths)
+            local status=canTravel and "Disponível" or ("Requer fase "..(region.first-1).." e R"..region.rebirth)
+            row(region.name,string.format("Fases %d–%d • %s",region.first,region.last,status),canTravel and function() send("stageTravel",region.first);panel.Visible=false;current=nil end or nil,canTravel and lime or muted,"Viajar")
+        end
+        row("Todas as fases","Escolha um checkpoint específico.",function() open("Fases") end,lime,"Ver fases")
     elseif name=="Fases" then
+        row("Viajar entre mundos","Portais e regiões desbloqueadas.",function() open("Mundos") end,lime,"Ver mundos")
         local stageNumber=player:GetAttribute("Stage") or 1
         local activeStage=player:GetAttribute("ActiveStage") or 1
         local rebirths=player:GetAttribute("Rebirths") or 0
@@ -356,11 +365,11 @@ local function open(name)
                 for _,kind in C.HazardPatterns[i] do table.insert(names,C.HazardNames[kind]) end
                 if #names>0 then row("Armadilhas",table.concat(names," • ")..". Desvie para preservar pigmento.",nil,Color3.fromRGB(255,171,111)) end
                 local best=profile.trials[tostring(i)]
-                row("Circuito cronometrado",string.format("Limite %ds • +%d estrelas por vitória • recorde %s",C.TrialDuration(i),C.TrialStars(i),best and best.."s" or "—"),nil,lime)
+                row(stage.requireTrial and "Circuito obrigatório" or "Circuito cronometrado",string.format("Limite %ds • +%d estrelas por vitória • recorde %s",C.TrialDuration(i),C.TrialStars(i),best and best.."s" or "—"),nil,lime)
                 row(stage.description,"Ajude com uma marca, recolha suas estrelas e conclua com o grupo. +"..stage.reward.." moedas e +"..C.StageStars(i).." estrelas.")
                 if stage.recipes then
                     for j,recipe in stage.recipes do
-                        row(C.Modes[C.TargetMode(stage,j)].name.." "..j.." • "..recipe.label,string.format("Ligue A a B • traço mínimo %dm%s",recipe.minLength,recipe.minSize and " • pincel M/G" or ""),nil,world:GetAttribute("Stage_"..i.."_"..j) and lime or muted)
+                        row(C.Modes[C.TargetMode(stage,j)].name.." "..j.." • "..recipe.label,string.format("Ligue A a B • traço mínimo %dm%s",recipe.minLength,(recipe.minSize and " • pincel M/G" or "")..(recipe.color and (" • tinta "..C.Colors[recipe.color].name) or "")),nil,world:GetAttribute("Stage_"..i.."_"..j) and lime or muted)
                     end
                 end
             end
@@ -537,7 +546,7 @@ local function addPoint(pos,final,surfaceY,overAir,surfacePart)
         -- Match the server's finite construction area and reach, even when aiming at the sky.
         local delta=pos-root.Position
         if delta.Magnitude>limits.reach-2 then pos=root.Position+delta.Unit*(limits.reach-2);overAir=true end
-        local bounded=Vector3.new(math.clamp(pos.X,-190,190),math.clamp(pos.Y,-.9,235),math.clamp(pos.Z,-1850,85))
+        local bounded=Vector3.new(math.clamp(pos.X,C.MapMin.X,C.MapMax.X),math.clamp(pos.Y,C.MapMin.Y,C.MapMax.Y),math.clamp(pos.Z,C.MapMin.Z,C.MapMax.Z))
         if bounded~=pos then pos=bounded;overAir=true end
     end
     local first=points[1]
@@ -677,6 +686,8 @@ local function hideStars()
 end
 event.OnClientEvent:Connect(function(kind,a,b)
     if kind=="Profile" then profile=a;color=C.Colors[a.selectedColor] and available(a.selectedColor) and a.selectedColor or 1; refresh(); hideStars(); updatePickupVisuals(); if current then open(current) end
+    elseif kind=="WorldTravel" then open("Mundos")
+    elseif kind=="Travel" then toast("Chegada: "..a)
     elseif kind=="Toast" then toast(a)
     elseif kind=="Created" then toast(C.Modes[b].name.." criada!")
     elseif kind=="Pickup" then
@@ -761,10 +772,13 @@ local biomeAtmospheres={
     {Color3.fromRGB(193,165,244),Color3.fromRGB(133,111,221),Color3.fromRGB(237,225,255),.24},
     {Color3.fromRGB(191,225,255),Color3.fromRGB(144,191,223),Color3.fromRGB(233,249,255),.17},
     {Color3.fromRGB(255,230,180),Color3.fromRGB(210,192,230),Color3.fromRGB(255,247,218),.17},
+    {Color3.fromRGB(112,208,173),Color3.fromRGB(54,109,102),Color3.fromRGB(217,255,210),.27},
+    {Color3.fromRGB(255,201,132),Color3.fromRGB(194,120,102),Color3.fromRGB(255,237,204),.20},
+    {Color3.fromRGB(145,156,226),Color3.fromRGB(81,75,165),Color3.fromRGB(219,226,255),.24},
 }
 local function biomeIndex(stage)
     if stage<=8 then return stage end
-    return math.min(13,9+math.floor((stage-9)/2))
+    return math.min(#biomeAtmospheres,9+math.floor((stage-9)/2))
 end
 local ambient=Lighting:FindFirstChildOfClass("Atmosphere")
 local biomeColor=Instance.new("ColorCorrectionEffect")

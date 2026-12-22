@@ -92,8 +92,8 @@ C.Upgrades = {
 }
 C.Rebirth = {capacity=10,regen=.25,duration=2,xpBonus=.10,maximum=10}
 function C.RebirthRequirement(count)
-    local stage=({9,11,13,15,17})[count+1] or 19
-    local level=({5,4,4,5,5})[count+1] or math.min(12,6+count-5)
+    local stage=({9,11,13,15,17,19,21,23})[count+1] or (#C.Stages+1)
+    local level=({5,4,4,5,5,6,7,8})[count+1] or math.min(12,9+count-8)
     return level,stage
 end
 function C.CanTravel(stageIndex,completedStage,rebirths)
@@ -130,6 +130,8 @@ function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths,passes,color
 end
 C.Sizes = {1.3,2.3,3.5}
 C.StrokeLimits = {points=64,reach=120,length=150,maxStep=14,bridgeSlope=.65}
+C.MapMin=Vector3.new(-190,-.9,-4150)
+C.MapMax=Vector3.new(190,235,85)
 function C.FreeSpan(mode)
     return mode==2 or mode==3 or mode==4
 end
@@ -154,7 +156,7 @@ function C.BridgePath(points,landingY)
     return result
 end
 function C.SnapLanding(start,position,part)
-    if not part or not part:GetAttribute("PaintSurface") then return position end
+    if not part or not part:GetAttribute("PaintSurface") or (part:IsA("Part") and part.Shape==Enum.PartType.Cylinder) then return position end
     local from=part.CFrame:PointToObjectSpace(start)
     local to=part.CFrame:PointToObjectSpace(position)
     local half=part.Size/2
@@ -343,6 +345,74 @@ C.Stages = {
         },
     },
 }
+-- Expansion routes are authored in local coordinates and translated into separate regions.
+local function expansionStage(name,world,rebirth,center,shape,description,firstStar,requireTrial,colors,weight)
+    local index=#C.Stages+1
+    local stage={name=name,world=world,rebirth=rebirth,center=center,stars={},targets={},targetModes={},recipes={},route={},mode=4,
+        duration=76,regen=math.max(.54,.64-(index-18)*.015),reward=14500+(index-18)*1500,xp=4800+(index-18)*500,
+        description=description,requireTrial=requireTrial}
+    local function mark(mode,target,goal,minLength,label,extra)
+        table.insert(stage.targets,target);table.insert(stage.targetModes,mode)
+        local recipe={goal=goal,minLength=minLength,label=label}
+        for k,v in extra or {} do recipe[k]=v end
+        table.insert(stage.recipes,recipe)
+    end
+    for i,offset in shape do
+        local pos=center+offset
+        local id=firstStar+i-1
+        table.insert(stage.route,{pos=pos,size=Vector3.new(i==1 and 42 or 38,2,i==1 and 36 or 32),star=id})
+        table.insert(stage.stars,id)
+    end
+    stage.spawn=stage.route[1].pos+Vector3.new(-5,4,0)
+    if weight then
+        local pos=stage.route[1].pos
+        mark(5,pos+Vector3.new(-6,0,-6),pos+Vector3.new(1,0,-6),5,"Contrapeso do portal",{
+            weight=true,gatePosition=pos+Vector3.new(13,4,0),gateSize=Vector3.new(2,8,24)})
+    end
+    for i,platform in stage.route do
+        local pos=platform.pos
+        if colors[i] then
+            local tint=C.Colors[colors[i]]
+            mark(1,pos+Vector3.new(-4,0,6),pos+Vector3.new(4,0,6),6,"Selo "..tint.name,{color=colors[i]})
+        elseif i==2 then
+            mark(2,pos+Vector3.new(-4,0,-6),pos+Vector3.new(5,0,-6),7,"Apoio largo",{minSize=2})
+        end
+        if i<#stage.route then
+            local nextPos=stage.route[i+1].pos
+            local flat=Vector3.new(nextPos.X-pos.X,0,nextPos.Z-pos.Z).Unit
+            local a=pos+flat*11;local b=nextPos-flat*11
+            mark(4,a,b,math.floor((b-a).Magnitude*.82),"Ponte ao próximo patamar")
+        end
+    end
+    table.insert(C.Stages,stage)
+end
+expansionStage("Trilha das Esporas","Bosque Lumina",6,Vector3.new(0,80,-2200),
+    {Vector3.new(-75,0,0),Vector3.new(-25,0,-26),Vector3.new(26,0,-26),Vector3.new(75,0,6)},
+    "Acenda os selos coloridos, atravesse raízes suspensas e desvie de esporos.",66,false,{[1]=2,[2]=3,[4]=4},false)
+expansionStage("Copa dos Cristais","Bosque Lumina",6,Vector3.new(0,94,-2540),
+    {Vector3.new(-75,0,18),Vector3.new(-28,8,-16),Vector3.new(28,15,-16),Vector3.new(75,22,20)},
+    "Suba por pontes inclinadas acima da copa e mantenha o pigmento longe dos esporos.",70,false,{[1]=3,[3]=2,[4]=4},false)
+expansionStage("Vale das Miragens","Deserto dos Espelhos",7,Vector3.new(0,100,-2880),
+    {Vector3.new(-75,0,0),Vector3.new(-24,0,0),Vector3.new(24,0,-32),Vector3.new(75,0,0)},
+    "Abra a entrada com uma escultura, pinte os selos solares e atravesse os raios dos espelhos.",74,false,{[2]=4,[4]=3},true)
+expansionStage("Cânion Prismático","Deserto dos Espelhos",7,Vector3.new(0,110,-3220),
+    {Vector3.new(-75,0,-12),Vector3.new(-24,0,-12),Vector3.new(24,6,16),Vector3.new(75,12,16)},
+    "Combine contrapeso, apoio largo, pontes inclinadas e selos enquanto os raios se alternam.",78,false,{[1]=4,[3]=1,[4]=3},true)
+expansionStage("Engrenagens Suspensas","Relógio Astral",8,Vector3.new(0,130,-3560),
+    {Vector3.new(-78,0,16),Vector3.new(-27,8,-18),Vector3.new(26,8,16),Vector3.new(78,16,-16)},
+    "Construa a rota, ative os selos e vença o circuito obrigatório sem perder tempo nas anomalias.",82,true,{[1]=1,[3]=4,[4]=3},false)
+expansionStage("Coração do Tempo","Relógio Astral",8,Vector3.new(0,150,-3900),
+    {Vector3.new(-78,0,-12),Vector3.new(-25,10,20),Vector3.new(28,18,-18),Vector3.new(78,28,16)},
+    "Abra o portão temporal, conecte as ilhas e complete o circuito final sob pressão.",86,true,{[1]=3,[3]=2,[4]=4},true)
+C.StarCount=89
+C.Worlds={}
+for i,stage in C.Stages do
+    local name=stage.world or "Ilhas Cromáticas"
+    local last=C.Worlds[#C.Worlds]
+    if last and last.name==name then last.last=i else
+        table.insert(C.Worlds,{name=name,first=i,last=i,rebirth=stage.rebirth or 0})
+    end
+end
 function C.TargetMode(stage,index) return stage.targetModes and stage.targetModes[index] or stage.mode end
 C.Consumables = {
     Fixer={name="Fixador de Estruturas",price=120,description="+25 segundos na próxima criação",duration=25,color=Color3.fromRGB(226,153,255)},
@@ -368,15 +438,18 @@ C.HazardPatterns = {
     {"Tide","Spinner"},{"Tide","Drop"},{"Ember","Drop"},{"Ember","Drop","Sweep"},
     {"Gravity","Spinner"},{"Gravity","Drop","Pulse"},{"Wind","Sweep"},{"Wind","Drop","Pulse"},
     {"Spinner","Orbit","Pulse"},{"Wind","Drop","Spinner","Pulse"},
+    {"Spore","Spore","Spinner"},{"Spore","Wind","Spore","Gravity"},
+    {"MirrorBeam","MirrorBeam","Pulse"},{"MirrorBeam","Drop","MirrorBeam","Spinner"},
+    {"Chrono","Chrono","Spinner"},{"Chrono","MirrorBeam","Chrono","Gravity"},
 }
-C.HazardNames={Sweep="Barreiras móveis",Spinner="Lâminas giratórias",Pulse="Pulsos de pigmento",Drop="Cristais em queda",Orbit="Prismas em órbita",Wind="Rajadas de vento",Tide="Maré de vidro",Ember="Respiradouro de magma",Gravity="Anomalia gravitacional"}
+C.HazardNames={Sweep="Barreiras móveis",Spinner="Lâminas giratórias",Pulse="Pulsos de pigmento",Drop="Cristais em queda",Orbit="Prismas em órbita",Wind="Rajadas de vento",Tide="Maré de vidro",Ember="Respiradouro de magma",Gravity="Anomalia gravitacional",Spore="Nuvem de esporos",MirrorBeam="Raio de espelho",Chrono="Anomalia temporal"}
 function C.TrialDuration(stage)
     if stage<=5 then return 42+stage*4 end
     if stage<=14 then return 75+(stage-6)*3 end
-    return 115+(stage-15)*5
+    return stage<=18 and (115+(stage-15)*5) or (135+(stage-19)*8)
 end
 function C.TrialReward(stage) return 100+stage*45 end
-local trialStars={3,3,4,4,5,10,11,13,14,15,16,17,18,19,20,22,24,26}
+local trialStars={3,3,4,4,5,10,11,13,14,15,16,17,18,19,20,22,24,26,28,30,33,35,38,42}
 function C.TrialStars(stage) return trialStars[stage] or 0 end
 function C.StageStars(stage) return 5+stage*2 end
 C.Passes = {

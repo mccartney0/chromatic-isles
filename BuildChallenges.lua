@@ -3,7 +3,7 @@ local module=game.ReplicatedStorage.ChromaticCatalog:Clone();module.Parent=game.
 local C=require(module);module:Destroy()
 local world=workspace.ChromaticWorld
 local function folder(name)
-    local old=world:FindFirstChild(name); if old then old:Destroy() end
+    local old=world:FindFirstChild(name); if old then return old end
     local f=Instance.new("Folder",world); f.Name=name;return f
 end
 local hazards=folder("WorldHazards")
@@ -58,15 +58,17 @@ local function circuitBeacon(start)
 end
 local patterns=C.HazardPatterns
 local hazardNames=C.HazardNames
-local hazardColors={Sweep=Color3.fromRGB(255,160,84),Spinner=Color3.fromRGB(245,104,124),Pulse=Color3.fromRGB(255,85,105),Drop=Color3.fromRGB(255,182,100),Orbit=Color3.fromRGB(177,130,255),Wind=Color3.fromRGB(114,221,251),Tide=Color3.fromRGB(90,225,236),Ember=Color3.fromRGB(255,135,46),Gravity=Color3.fromRGB(197,118,255)}
+local hazardColors={Sweep=Color3.fromRGB(255,160,84),Spinner=Color3.fromRGB(245,104,124),Pulse=Color3.fromRGB(255,85,105),Drop=Color3.fromRGB(255,182,100),Orbit=Color3.fromRGB(177,130,255),Wind=Color3.fromRGB(114,221,251),Tide=Color3.fromRGB(90,225,236),Ember=Color3.fromRGB(255,135,46),Gravity=Color3.fromRGB(197,118,255),Spore=Color3.fromRGB(134,241,110),MirrorBeam=Color3.fromRGB(255,228,116),Chrono=Color3.fromRGB(255,108,210)}
 for i,stage in C.Stages do
+    if i<(FIRST_STAGE or 1) then continue end
+    for _,root in {hazards,pickups,trials} do local existing=root:FindFirstChild(tostring(i));if existing then existing:Destroy() end end
     local group=Instance.new("Folder",hazards);group.Name=tostring(i)
     for j,kind in patterns[i] do
         local target=stage.targets[math.min(#stage.targets,j+1)]
         local floorHazard=kind=="Pulse" or kind=="Ember"
         local pos=safeGround(target,Vector3.new(0,0,j%2==0 and 6 or -6))+Vector3.new(0,floorHazard and .45 or 2.1,0)
-        local size=kind=="Spinner" and Vector3.new(11,1.1,1.1) or kind=="Pulse" and Vector3.new(7,.55,7) or kind=="Drop" and Vector3.new(4,4,4) or (kind=="Orbit" or kind=="Gravity") and Vector3.new(3.4,3.4,3.4) or kind=="Tide" and Vector3.new(11,2.5,1.5) or kind=="Ember" and Vector3.new(5,.35,5) or Vector3.new(2.8,3,7)
-        local p=object(group,kind.."_"..j,pos,size,hazardColors[kind],Enum.Material.Neon,(kind=="Orbit" or kind=="Gravity") and Enum.PartType.Ball or nil)
+        local size=kind=="MirrorBeam" and Vector3.new(16,1.5,1.2) or (kind=="Spore" or kind=="Chrono") and Vector3.new(4,4,4) or kind=="Spinner" and Vector3.new(11,1.1,1.1) or kind=="Pulse" and Vector3.new(7,.55,7) or kind=="Drop" and Vector3.new(4,4,4) or (kind=="Orbit" or kind=="Gravity") and Vector3.new(3.4,3.4,3.4) or kind=="Tide" and Vector3.new(11,2.5,1.5) or kind=="Ember" and Vector3.new(5,.35,5) or Vector3.new(2.8,3,7)
+        local p=object(group,kind.."_"..j,pos,size,hazardColors[kind],Enum.Material.Neon,(kind=="Orbit" or kind=="Gravity" or kind=="Spore" or kind=="Chrono") and Enum.PartType.Ball or nil)
         p:SetAttribute("Kind",kind);p:SetAttribute("Origin",pos);p:SetAttribute("Stage",i);p:SetAttribute("Speed",.8+i*.065);p:SetAttribute("Span",5+i*.24);p:SetAttribute("Phase",j*1.77+i*.29)
         label(p,hazardNames[kind],Color3.fromRGB(255,235,207),42)
         if kind=="Drop" or floorHazard then
@@ -101,7 +103,7 @@ for i,stage in C.Stages do
     circuitBeacon(start)
     local prompt=Instance.new("ProximityPrompt",start);prompt.Name="Prompt";prompt.ActionText="Iniciar corrida";prompt.ObjectText="Circuito • "..C.TrialStars(i).." estrelas / "..C.TrialDuration(i).."s";prompt.HoldDuration=.3;prompt.MaxActivationDistance=7;prompt.RequiresLineOfSight=false
     label(start,"CIRCUITO "..C.TrialDuration(i).."s",Color3.fromRGB(179,241,255),65)
-    local selected=#spots<=3 and spots or {spots[1],spots[math.ceil(#spots/2)],spots[#spots]}
+    local selected=(stage.requireTrial or #spots<=3) and spots or {spots[1],spots[math.ceil(#spots/2)],spots[#spots]}
     for j,point in selected do
         local target=object(circuit,tostring(j),safeGround(point,Vector3.new(2.5,0,2.5))+Vector3.new(0,.2,0),Vector3.new(.14,6,6),Color3.fromRGB(107,220,255),Enum.Material.Neon,Enum.PartType.Cylinder)
         target.CFrame=CFrame.new(target.Position)*CFrame.Angles(0,0,math.pi/2);target.Transparency=.38
