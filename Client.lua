@@ -11,7 +11,7 @@ local event=ReplicatedStorage:WaitForChild("ChromaticEvent")
 local world=workspace:WaitForChild("ChromaticWorld")
 local ui=player:WaitForChild("PlayerGui"):WaitForChild("ChromaticHUD")
 local stats=ui.Stats; local tools=ui.Tools; local panel=ui.Panel; local content=panel.Content
-local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={}}
+local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},equipped={Trail=1,Aura=1,Trainer=1},upgrades={Trail={["1"]=true},Aura={["1"]=true},Trainer={["1"]=true}}}
 local mode,color,size=1,1,1
 local drawEnabled=true
 local erase=false
@@ -50,7 +50,7 @@ local function refresh()
     tools.Controls.Color.Text="Cor: "..C.Colors[color].name; tools.Controls.Color.BackgroundColor3=C.Colors[color].color:Lerp(bg,.24)
     tools.Controls:FindFirstChild("Size").Text="Pincel: "..({"P","M","G"})[size]; tools.Controls.Draw.Text=drawEnabled and "Desenhar ON" or "Desenhar OFF"
     tools.Controls.Erase.Text=erase and "Borracha ON" or "Borracha"
-    ui.Hint.Text=erase and "Toque na sua criação para apagar." or (drawEnabled and C.Modes[mode].description.." • arraste no mundo" or "Modo exploração • ative Desenhar para criar")
+    ui.Hint.Text=player:GetAttribute("Training") and "Treinando na esteira • XP e pigmento" or erase and "Toque na sua criação para apagar." or (drawEnabled and C.Modes[mode].description.." • arraste no mundo" or "Modo exploração • ative Desenhar para criar")
 end
 local function choose(i)
     if not unlocked(i) then toast("Requer "..C.Modes[i].stars.." estrelas."); return end
@@ -81,9 +81,23 @@ local function open(name)
     stopStroke(); current=name; panel.Visible=true; panel.Title.Text=name; clearRows()
     if name=="Ateliê" then
         row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 55))
-        row("Nível aumenta o poder","A cada nível: +18 pigmentos, +1,1/s e +7s de duração, até o nível 25.")
-        for i,b in C.Brushes do row(b.name,string.format("Nv. %d • %d pigmentos • +%ds duração • %d moedas",b.level,C.Stats(player:GetAttribute("XP") or 0,i).capacity,C.Stats(player:GetAttribute("XP") or 0,i).durationBonus,b.price),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
+        row("Nível aumenta o poder","A cada nível: +3 pigmentos, +0,15/s e +1s de duração, até o nível 25.")
+        for i,b in C.Brushes do row(b.name,string.format("Nv. %d • %d pigmentos • +%ds duração • %d moedas",b.level,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped).capacity,C.Stats(player:GetAttribute("XP") or 0,i,profile.equipped).durationBonus,b.price),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
         for i,v in C.Colors do row(v.name,v.premium and "Pacote Aurora permanente" or (v.price.." moedas"),function() if available(i) then color=i; refresh(); panel.Visible=false; current=nil elseif not v.premium then send("buyColor",i) else toast("Disponível na loja Premium") end end,v.color,available(i) and "Usar tinta" or "Desbloquear") end
+    elseif name=="Melhorias" then
+        row("Equipamentos permanentes","Equipe um rastro, uma aura e uma esteira. Combine seus bônus.",nil,lime)
+        for _,category in {"Trail","Aura","Trainer"} do
+            local heading=category=="Trail" and "Rastros • capacidade" or category=="Aura" and "Auras • duração" or "Esteiras • treino de XP"
+            row(heading,category=="Trainer" and "Entre em qualquer esteira do Ateliê para treinar." or "Efeito visível para outros jogadores.",nil,lime)
+            for i,item in C.Upgrades[category] do
+                local equipped=profile.equipped[category]==i
+                local owned=profile.upgrades[category][tostring(i)]
+                local detail=category=="Trail" and "+"..item.capacity.." pigmentos" or category=="Aura" and "+"..item.duration.."s de duração" or item.xp.." XP/5s • +"..item.regen.." pigmentos/s no treino"
+                row(item.name,string.format("%s • Nv. %d • %d moedas",detail,item.level,item.price),function()
+                    send("upgrade",{category=category,index=i})
+                end,item.color,equipped and "Equipado" or owned and "Equipar" or "Comprar")
+            end
+        end
     elseif name=="Galeria" then
         row("Guardar último desenho","Até 12 projetos persistentes. Recrie a forma em outro local.",function() send("saveArt") end,lime,"Guardar")
         for i,r in profile.gallery do local m=C.Modes[r.mode]; row(m.name.." • "..C.Colors[r.color].name,"Recria à sua frente com pigmento. Use em área livre.",function() send("placeArt",i); panel.Visible=false; current=nil end,white,"Recriar desenho "..i); row("Remover projeto "..i,"Libera espaço na coleção.",function() send("deleteArt",i) end,muted,"Excluir projeto") end
@@ -160,6 +174,7 @@ event.OnClientEvent:Connect(function(kind,a,b)
     if kind=="Profile" then profile=a; refresh(); hideStars(); if current then open(current) end
     elseif kind=="Toast" then toast(a)
     elseif kind=="Created" then toast(C.Modes[b].name.." criada!")
+    elseif kind=="TrainingXP" then toast("Treino +"..a.." XP")
     elseif kind=="Star" then hideStars()
     elseif kind=="Bounce" then
         local character=player.Character
@@ -185,4 +200,19 @@ local function layout()
     ui.Navigation.AnchorPoint=Vector2.zero; ui.Navigation.Position=UDim2.fromOffset(14,18+126*scale)
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout); layout()
+local beltClock=0
+RunService.RenderStepped:Connect(function(dt)
+    beltClock=(beltClock+dt*3)%9
+    local training=world:FindFirstChild("Training")
+    if not training then return end
+    for _,machine in training:GetChildren() do
+        local deck=machine:FindFirstChild("Deck")
+        if deck then
+            for _,part in machine:GetChildren() do
+                local offset=part:GetAttribute("BeltOffset")
+                if offset then part.Position=deck.Position+Vector3.new(0,.12,-4.5+(offset+beltClock)%9) end
+            end
+        end
+    end
+end)
 refresh(); send("sync"); task.delay(2,function() send("sync") end)

@@ -29,13 +29,13 @@ local function message(player,t) event:FireClient(player,"Toast",t) end
 local function sync(player)
     local p,s=Profiles.Data[player],runtime[player]; if not p or not s then return end
     local stars=countStars(p)
-    local stats=Catalog.Stats(p.xp,p.brush)
+    local stats=Catalog.Stats(p.xp,p.brush,p.equipped)
     local previousCapacity=player:GetAttribute("InkMax") or stats.capacity
-    if stats.capacity>previousCapacity then s.ink+=stats.capacity-previousCapacity end
+    if stats.capacity>previousCapacity and Catalog.Level(p.xp)>(player:GetAttribute("Level") or 1) then s.ink+=stats.capacity-previousCapacity end
     s.ink=math.min(s.ink,stats.capacity)
-    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,2),PaintDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,1),Creations=#s.models,Premium=s.premium,Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
+    for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(stats.regen*Catalog.Stages[s.activeStage].regen*10)/10,BuildDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,2,p.equipped),PaintDuration=Catalog.Duration(p.xp,p.brush,s.activeStage,1,p.equipped),Trail=p.equipped.Trail,Aura=p.equipped.Aura,Trainer=p.equipped.Trainer,Creations=#s.models,Premium=s.premium,Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
     local ls=player:FindFirstChild("leaderstats"); if ls then ls.Stars.Value=stars; ls.Level.Value=Catalog.Level(p.xp) end
-    event:FireClient(player,"Profile",{palette=p.palette,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets})
+    event:FireClient(player,"Profile",{palette=p.palette,brushes=p.brushes,brush=p.brush,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades})
 end
 local function missions(player)
     local p=Profiles.Data[player]; local m=Catalog.Missions[p.mission]
@@ -48,6 +48,41 @@ local function missions(player)
 end
 local function characterRoot(player)
     local c=player.Character; local h=c and c:FindFirstChildOfClass("Humanoid"); return h and h.Health>0 and c:FindFirstChild("HumanoidRootPart")
+end
+local function applyEffects(player)
+    local p=Profiles.Data[player]
+    local root=characterRoot(player)
+    if not p or not root then return end
+    for _,name in {"ChromaticTrailTop","ChromaticTrailBottom","ChromaticTrail","ChromaticAura","ChromaticAuraLight"} do
+        local old=root:FindFirstChild(name); if old then old:Destroy() end
+    end
+    if p.equipped.Trail>1 then
+        local item=Catalog.Upgrade("Trail",p.equipped.Trail)
+        local a=Instance.new("Attachment",root); a.Name="ChromaticTrailTop"; a.Position=Vector3.new(0,.8,.65)
+        local b=Instance.new("Attachment",root); b.Name="ChromaticTrailBottom"; b.Position=Vector3.new(0,-1,.65)
+        local trail=Instance.new("Trail"); trail.Name="ChromaticTrail"; trail.Attachment0=a; trail.Attachment1=b
+        trail.Color=ColorSequence.new(item.color,item.color:Lerp(Color3.new(1,1,1),.5)); trail.Transparency=NumberSequence.new(.12,1)
+        trail.Lifetime=.6; trail.LightEmission=.7; trail.MinLength=.1; trail.Parent=root
+    end
+    if p.equipped.Aura>1 then
+        local item=Catalog.Upgrade("Aura",p.equipped.Aura)
+        local aura=Instance.new("ParticleEmitter"); aura.Name="ChromaticAura"
+        aura.Texture="rbxasset://textures/particles/sparkles_main.dds"; aura.Color=ColorSequence.new(item.color)
+        aura.Rate=12; aura.Lifetime=NumberRange.new(.65,1.1); aura.Speed=NumberRange.new(1.5,2.5)
+        aura.SpreadAngle=Vector2.new(160,160); aura.LightEmission=.75
+        aura.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,.3),NumberSequenceKeypoint.new(.45,.65),NumberSequenceKeypoint.new(1,0)})
+        aura.Transparency=NumberSequence.new(.15,1); aura.Parent=root
+        local light=Instance.new("PointLight",root); light.Name="ChromaticAuraLight"; light.Color=item.color; light.Range=8; light.Brightness=.6
+    end
+end
+local function trainingDeck(root)
+    for _,machine in world.Training:GetChildren() do
+        local deck=machine:FindFirstChild("Deck")
+        if deck then
+            local position=deck.CFrame:PointToObjectSpace(root.Position)
+            if math.abs(position.X)<deck.Size.X/2 and math.abs(position.Z)<deck.Size.Z/2 and position.Y>0 and position.Y<5.5 then return deck end
+        end
+    end
 end
 local function travel(player,stageIndex)
     local p,s=Profiles.Data[player],runtime[player]
@@ -155,7 +190,7 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
     local p,s=Profiles.Data[player],runtime[player]; local width=Catalog.Sizes[size]; local color=Catalog.Colors[colorIndex].color
     local m=Instance.new("Model"); m.Name="Creation_"..HttpService:GenerateGUID(false); m:SetAttribute("Owner",player.UserId); m:SetAttribute("Mode",mode); m:SetAttribute("Salvage",restored and 0 or math.max(1,math.floor(cost*.35)))
     m:SetAttribute("ColorIndex",colorIndex); m:SetAttribute("BrushSize",size)
-    local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode)*setting("creationDurationMultiplier",1,.5,2)
+    local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped)*setting("creationDurationMultiplier",1,.5,2)
     m:SetAttribute("ExpiresAt",workspace:GetServerTimeNow()+duration)
     local segments={}; local premium=s.premium and Catalog.Colors[colorIndex].premium
     local total=0; for i=2,#points do total+=(points[i]-points[i-1]).Magnitude end
@@ -223,11 +258,11 @@ local function addPlayer(player)
     if player.Parent~=Players then Profiles.Release(player); return end
     local p=Profiles.Data[player]; local ls=Instance.new("Folder",player); ls.Name="leaderstats"
     for _,n in {"Stars","Level"} do local v=Instance.new("IntValue",ls); v.Name=n end
-    runtime[player]={ink=Catalog.Stats(p.xp,p.brush).capacity,models={},premium=false,last=0,drawLast=0,activeStage=math.clamp(p.stage,1,#Catalog.Stages),lastTravel=0}
+    runtime[player]={ink=Catalog.Stats(p.xp,p.brush,p.equipped).capacity,models={},premium=false,last=0,drawLast=0,activeStage=math.clamp(p.stage,1,#Catalog.Stages),lastTravel=0,trainingTime=0}
     local function spawnAtCheckpoint(character)
         local root=character:WaitForChild("HumanoidRootPart",10)
         local state=runtime[player]
-        if root and state then root.CFrame=CFrame.new(Catalog.Stages[state.activeStage].spawn) end
+        if root and state then root.CFrame=CFrame.new(Catalog.Stages[state.activeStage].spawn); applyEffects(player) end
     end
     player.CharacterAdded:Connect(spawnAtCheckpoint)
     if player.Character then task.spawn(spawnAtCheckpoint,player.Character) end
@@ -243,7 +278,7 @@ task.spawn(function() while task.wait(60) do for pl in runtime do task.spawn(fun
 task.spawn(function() while task.wait(.25) do
     for player,s in runtime do
         local p=Profiles.Data[player]; if not p then continue end
-        local stats=Catalog.Stats(p.xp,p.brush); s.ink=math.min(stats.capacity,s.ink+stats.regen*.25*Catalog.Stages[s.activeStage].regen*setting("inkRegenMultiplier",1,.25,3)); player:SetAttribute("Ink",math.floor(s.ink))
+        local stats=Catalog.Stats(p.xp,p.brush,p.equipped); s.ink=math.min(stats.capacity,s.ink+stats.regen*.25*Catalog.Stages[s.activeStage].regen*setting("inkRegenMultiplier",1,.25,3)); player:SetAttribute("Ink",math.floor(s.ink))
         local removed=false
         local now=workspace:GetServerTimeNow()
         for i=#s.models,1,-1 do
@@ -257,7 +292,22 @@ task.spawn(function() while task.wait(.25) do
             end
         end
         if removed then player:SetAttribute("Creations",#s.models) end
-        local root=characterRoot(player); if not root then continue end
+        local root=characterRoot(player)
+        local deck=root and trainingDeck(root)
+        if deck then
+            local trainer=Catalog.Upgrade("Trainer",p.equipped.Trainer)
+            s.trainingTime+=.25
+            s.ink=math.min(stats.capacity,s.ink+trainer.regen*.25)
+            if not player:GetAttribute("Training") then player:SetAttribute("Training",true) end
+            if s.trainingTime>=5 then
+                s.trainingTime=0; p.xp+=trainer.xp; sync(player)
+                event:FireClient(player,"TrainingXP",trainer.xp)
+            end
+        else
+            s.trainingTime=0
+            if player:GetAttribute("Training") then player:SetAttribute("Training",false) end
+        end
+        if not root then continue end
         if root.Position.Y< -30 then root.CFrame=CFrame.new(Catalog.Stages[s.activeStage].spawn); root.AssemblyLinearVelocity=Vector3.zero end
         local below=workspace:Raycast(root.Position,Vector3.new(0,-4.8,0),bounceRay)
         if below and below.Instance.Parent:IsA("Model") and below.Instance.Parent:GetAttribute("Mode")==6 then bounce(player.Character,below.Instance) end
@@ -279,6 +329,19 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         local root=characterRoot(player); if not root or not arg.PrimaryPart or (root.Position-arg.PrimaryPart.Position).Magnitude>40 then return end
         if kind=="sell" then reclaim(player,arg) else removeModel(s,arg); sync(player) end
     elseif kind=="buyColor" and validIndex(arg,#Catalog.Colors) then local c=Catalog.Colors[arg]; if not c.premium and not p.palette[tostring(arg)] and p.coins>=c.price then p.coins-=c.price; p.palette[tostring(arg)]=true; sync(player); message(player,"Nova tinta: "..c.name) end
+    elseif kind=="upgrade" and type(arg)=="table" and type(arg.category)=="string" then
+        local options=Catalog.Upgrades[arg.category]
+        if not options or not validIndex(arg.index,#options) then return end
+        local item=options[arg.index]
+        if Catalog.Level(p.xp)<item.level then message(player,"Desbloqueia no nível "..item.level); return end
+        local owned=p.upgrades[arg.category]
+        local key=tostring(arg.index)
+        if not owned[key] then
+            if p.coins<item.price then message(player,"Moedas insuficientes"); return end
+            p.coins-=item.price; owned[key]=true
+        end
+        p.equipped[arg.category]=arg.index
+        applyEffects(player); sync(player); message(player,item.name.." equipado")
     elseif kind=="brush" and validIndex(arg,#Catalog.Brushes) then local b=Catalog.Brushes[arg]; if Catalog.Level(p.xp)<b.level then return end; if not p.brushes[tostring(arg)] then if p.coins<b.price then return end; p.coins-=b.price; p.brushes[tostring(arg)]=true end; p.brush=arg; sync(player)
     elseif kind=="saveArt" then
         local stroke=s.lastStroke; if not stroke or #p.gallery>=12 then return end

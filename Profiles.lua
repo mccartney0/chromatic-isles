@@ -6,7 +6,7 @@ local store=live and DSS:GetDataStore("ChromaticIslesProfiles_v1")
 local rank=live and DSS:GetOrderedDataStore("ChromaticIslesXP_v1")
 local session=game.JobId
 local function defaults()
-    return {coins=150,xp=0,stars={},palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,strokes=0,builds=0,sold=0,mission=1,stage=1,stageTargets={},receipts={},gallery={}}
+    return {coins=150,xp=0,stars={},palette={['1']=true,['2']=true,['3']=true,['4']=true},brushes={['1']=true},brush=1,strokes=0,builds=0,sold=0,mission=1,stage=1,stageTargets={},equipped={Trail=1,Aura=1,Trainer=1},upgrades={Trail={["1"]=true},Aura={["1"]=true},Trainer={["1"]=true}},receipts={},gallery={}}
 end
 local function copy(t)
     local out={}; for k,v in t do out[k]=type(v)=="table" and copy(v) or v end; return out
@@ -14,6 +14,10 @@ end
 local function merge(data)
     if type(data)~="table" then return defaults() end
     for k,v in defaults() do if type(data[k])~=type(v) then data[k]=v end end
+    for _,category in {"Trail","Aura","Trainer"} do
+        if type(data.upgrades[category])~="table" then data.upgrades[category]={["1"]=true} end
+        if type(data.equipped[category])~="number" or not data.upgrades[category][tostring(data.equipped[category])] then data.equipped[category]=1 end
+    end
     return data
 end
 -- Merge durable grants that may have committed even when a server request timed out.

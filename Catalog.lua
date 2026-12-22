@@ -21,24 +21,53 @@ C.Colors = {
 }
 C.Brushes = {
     {name="Pincel de viagem", price=0, level=1, capacity=100, regen=8},
-    {name="Pincel Fluido", price=350, level=2, capacity=150, regen=10},
-    {name="Pincel Prisma", price=1100, level=4, capacity=220, regen=14},
-    {name="Pincel Celeste", price=2800, level=7, capacity=300, regen=18},
+    {name="Pincel Fluido", price=350, level=2, capacity=130, regen=8.7},
+    {name="Pincel Prisma", price=1100, level=4, capacity=165, regen=9.5},
+    {name="Pincel Celeste", price=2800, level=7, capacity=210, regen=10.5},
 }
-C.Progression = {capacityPerLevel=18, regenPerLevel=1.1, durationPerLevel=7, bonusLevelCap=24}
-function C.Stats(xp,brushIndex)
+C.Progression = {capacityPerLevel=3, regenPerLevel=.15, durationPerLevel=1, bonusLevelCap=24}
+C.Upgrades = {
+    Trail = {
+        {name="Sem rastro",price=0,level=1,capacity=0,color=Color3.fromRGB(255,255,255)},
+        {name="Rastro Broto",price=220,level=1,capacity=12,color=Color3.fromRGB(116,232,143)},
+        {name="Rastro Maré",price=750,level=3,capacity=25,color=Color3.fromRGB(86,202,250)},
+        {name="Rastro Prisma",price=1800,level=5,capacity=40,color=Color3.fromRGB(185,138,255)},
+        {name="Rastro Estelar",price=4200,level=8,capacity=60,color=Color3.fromRGB(255,204,99)},
+    },
+    Aura = {
+        {name="Sem aura",price=0,level=1,duration=0,color=Color3.fromRGB(255,255,255)},
+        {name="Aura Brisa",price=330,level=2,duration=5,color=Color3.fromRGB(110,236,216)},
+        {name="Aura Jardim",price=980,level=3,duration=10,color=Color3.fromRGB(255,157,212)},
+        {name="Aura Nebulosa",price=2400,level=6,duration=17,color=Color3.fromRGB(154,125,255)},
+        {name="Aura Solar",price=5000,level=9,duration=25,color=Color3.fromRGB(255,190,86)},
+    },
+    Trainer = {
+        {name="Esteira iniciante",price=0,level=1,xp=2,regen=2,color=Color3.fromRGB(115,213,225)},
+        {name="Esteira Fluida",price=300,level=2,xp=4,regen=3,color=Color3.fromRGB(110,230,168)},
+        {name="Esteira Prisma",price=1150,level=4,xp=6,regen=5,color=Color3.fromRGB(177,140,255)},
+        {name="Esteira Solar",price=3200,level=7,xp=9,regen=7,color=Color3.fromRGB(255,200,105)},
+    },
+}
+function C.Upgrade(category,index)
+    local options=C.Upgrades[category]
+    return options and (options[index] or options[1])
+end
+function C.Stats(xp,brushIndex,equipped)
     local brush=C.Brushes[brushIndex] or C.Brushes[1]
     local bonus=math.clamp(C.Level(xp)-1,0,C.Progression.bonusLevelCap)
+    equipped=equipped or {}
+    local trail=C.Upgrade("Trail",equipped.Trail)
+    local aura=C.Upgrade("Aura",equipped.Aura)
     return {
-        capacity=brush.capacity+bonus*C.Progression.capacityPerLevel,
+        capacity=brush.capacity+bonus*C.Progression.capacityPerLevel+trail.capacity,
         regen=brush.regen+bonus*C.Progression.regenPerLevel,
-        durationBonus=bonus*C.Progression.durationPerLevel+(brushIndex-1)*8,
+        durationBonus=bonus*C.Progression.durationPerLevel+(brushIndex-1)*4+aura.duration,
     }
 end
-function C.Duration(xp,brushIndex,stageIndex,mode)
+function C.Duration(xp,brushIndex,stageIndex,mode,equipped)
     local stage=C.Stages[stageIndex]
     local base=mode==1 and 24 or stage.duration
-    return base+C.Stats(xp,brushIndex).durationBonus
+    return base+C.Stats(xp,brushIndex,equipped).durationBonus
 end
 C.Sizes = {1.3,2.3,3.5}
 C.Missions = {
@@ -52,12 +81,12 @@ C.Missions = {
 C.Stages = {
     {name="Ateliê dos iniciantes", center=Vector3.new(0,0,0), spawn=Vector3.new(0,5,11), stars={1,2}, mode=1, duration=55, regen=1, reward=180, xp=80, description="Pinte os dois círculos do ateliê.", targets={Vector3.new(-18,.36,-16),Vector3.new(18,.36,-16)}},
     {name="Bosque Prisma", center=Vector3.new(-92,2,-22), spawn=Vector3.new(-92,6,-8), stars={5,6}, mode=3, duration=55, regen=.95, reward=320, xp=120, description="Crie rampas nas três marcas verdes.", targets={Vector3.new(-109,2,-32),Vector3.new(-78,2,-34),Vector3.new(-105,2,-8)}},
-    {name="Costa Coral", center=Vector3.new(91,6,-12), spawn=Vector3.new(91,10,4), stars={8,9}, mode=4, duration=60, regen=.9, reward=500, xp=180, description="Crie pontes nas marcas e atravesse até a estrela isolada.", targets={Vector3.new(116,6,-12),Vector3.new(112,6,-24),Vector3.new(94,6,-34)}},
-    {name="Jardim Celeste", center=Vector3.new(2,9,-94), spawn=Vector3.new(2,13,-78), stars={11,12,13}, mode=5, duration=65, regen=.86, reward=800, xp=240, description="Crie esculturas nas três marcas lilás.", targets={Vector3.new(-18,9,-99),Vector3.new(19,9,-105),Vector3.new(-17,9,-79)}},
-    {name="Observatório", center=Vector3.new(4,26,-159), spawn=Vector3.new(4,30,-141), stars={14,15,16}, mode=6, duration=70, regen=.82, reward=1250, xp=400, description="Crie impulsos e salte até a estrela no terraço alto.", targets={Vector3.new(-12,26,-165),Vector3.new(18,26,-165),Vector3.new(-13,26,-145),Vector3.new(4,26,-178)}},
-    {name="Arquipélago Esmeralda", center=Vector3.new(0,18,-258), spawn=Vector3.new(-36,22,-256), stars={23,24,25}, mode=4, duration=75, regen=.8, reward=1650, xp=520, description="Construa pontes entre três ilhas e chegue ao cristal esmeralda.", targets={Vector3.new(-18,18,-258),Vector3.new(14,18,-258),Vector3.new(22,18,-280),Vector3.new(64,18,-258),Vector3.new(82,18,-276)}},
-    {name="Montanhas Rubi", center=Vector3.new(0,24,-370), spawn=Vector3.new(-32,28,-360), stars={26,27,28}, mode=3, duration=80, regen=.78, reward=2200, xp=700, description="Use rampas para subir e alcançar os patamares rubi.", targets={Vector3.new(-35,24,-378),Vector3.new(-14,24,-360),Vector3.new(12,30,-376),Vector3.new(25,30,-354),Vector3.new(45,36,-371),Vector3.new(58,36,-356)}},
-    {name="Cidadela Cromática", center=Vector3.new(0,32,-495), spawn=Vector3.new(-53,36,-478), stars={29,30,31,32}, mode=4, targetModes={4,1,3,4,5,6,1}, duration=85, regen=.75, reward=3200, xp=1000, description="Combine pontes, tinta, rampas, esculturas e impulsos para fechar a campanha.", targets={Vector3.new(-28,32,-490),Vector3.new(-49,32,-512),Vector3.new(7,32,-478),Vector3.new(26,32,-495),Vector3.new(58,32,-512),Vector3.new(70,32,-475),Vector3.new(64,41,-454)}},
+    {name="Costa Coral", center=Vector3.new(91,6,-12), spawn=Vector3.new(91,10,4), stars={8,9}, mode=4, duration=56, regen=.9, reward=500, xp=180, description="Crie pontes nas marcas e atravesse até a estrela isolada.", targets={Vector3.new(116,6,-12),Vector3.new(112,6,-24),Vector3.new(94,6,-34)}},
+    {name="Jardim Celeste", center=Vector3.new(2,9,-94), spawn=Vector3.new(2,13,-78), stars={11,12,13}, mode=5, duration=58, regen=.86, reward=800, xp=240, description="Crie esculturas nas três marcas lilás.", targets={Vector3.new(-18,9,-99),Vector3.new(19,9,-105),Vector3.new(-17,9,-79)}},
+    {name="Observatório", center=Vector3.new(4,26,-159), spawn=Vector3.new(4,30,-141), stars={14,15,16}, mode=6, duration=60, regen=.82, reward=1250, xp=400, description="Crie impulsos e salte até a estrela no terraço alto.", targets={Vector3.new(-12,26,-165),Vector3.new(18,26,-165),Vector3.new(-13,26,-145),Vector3.new(4,26,-178)}},
+    {name="Arquipélago Esmeralda", center=Vector3.new(0,18,-258), spawn=Vector3.new(-36,22,-256), stars={23,24,25}, mode=4, duration=61, regen=.8, reward=1650, xp=520, description="Construa pontes entre três ilhas e chegue ao cristal esmeralda.", targets={Vector3.new(-18,18,-258),Vector3.new(14,18,-258),Vector3.new(22,18,-280),Vector3.new(64,18,-258),Vector3.new(82,18,-276)}},
+    {name="Montanhas Rubi", center=Vector3.new(0,24,-370), spawn=Vector3.new(-32,28,-360), stars={26,27,28}, mode=3, duration=63, regen=.78, reward=2200, xp=700, description="Use rampas para subir e alcançar os patamares rubi.", targets={Vector3.new(-35,24,-378),Vector3.new(-14,24,-360),Vector3.new(12,30,-376),Vector3.new(25,30,-354),Vector3.new(45,36,-371),Vector3.new(58,36,-356)}},
+    {name="Cidadela Cromática", center=Vector3.new(0,32,-495), spawn=Vector3.new(-53,36,-478), stars={29,30,31,32}, mode=4, targetModes={4,1,3,4,5,6,1}, duration=65, regen=.75, reward=3200, xp=1000, description="Combine pontes, tinta, rampas, esculturas e impulsos para fechar a campanha.", targets={Vector3.new(-28,32,-490),Vector3.new(-49,32,-512),Vector3.new(7,32,-478),Vector3.new(26,32,-495),Vector3.new(58,32,-512),Vector3.new(70,32,-475),Vector3.new(64,41,-454)}},
 }
 function C.TargetMode(stage,index) return stage.targetModes and stage.targetModes[index] or stage.mode end
 C.Products = {{id=3750067311, name="1.500 moedas", amount=1500, price=49},{id=3750067316,name="5.000 moedas",amount=5000,price=149}}
