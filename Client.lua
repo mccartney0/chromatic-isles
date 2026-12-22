@@ -2,7 +2,6 @@ local Players=game:GetService("Players")
 local ReplicatedStorage=game:GetService("ReplicatedStorage")
 local UserInputService=game:GetService("UserInputService")
 local GuiService=game:GetService("GuiService")
-local RunService=game:GetService("RunService")
 local MarketplaceService=game:GetService("MarketplaceService")
 local TweenService=game:GetService("TweenService")
 local Lighting=game:GetService("Lighting")
@@ -31,6 +30,12 @@ local erase=false
 local points=nil
 local strokeMode=nil
 local landingY=nil
+local spatialStroke=false
+local forceSpatial=false
+local startOnGround=false
+local endOnGround=false
+local airPlaneOrigin,airPlaneNormal
+local activeInput=nil
 local preview=Instance.new("Folder",workspace); preview.Name="LocalStrokePreview"
 local previewParts={}
 local bg=Color3.fromRGB(28,32,52); local card=Color3.fromRGB(45,51,76); local white=Color3.fromRGB(250,246,255); local lime=Color3.fromRGB(129,235,198); local muted=Color3.fromRGB(192,200,224)
@@ -58,7 +63,10 @@ end
 local function clearPreview()
     for _,part in previewParts do part.Transparency=1 end
 end
-local function stopStroke() points=nil;strokeMode=nil;landingY=nil;clearPreview() end
+local function stopStroke()
+    points=nil;strokeMode=nil;landingY=nil;spatialStroke=false;startOnGround=false;endOnGround=false
+    airPlaneOrigin=nil;airPlaneNormal=nil;activeInput=nil;clearPreview()
+end
 local modeButtons={}
 local function refreshInk()
     local ink=player:GetAttribute("Ink") or 0
@@ -106,6 +114,8 @@ local function refresh()
     tools.Controls.Color.Text="Cor: "..C.Colors[color].name; tools.Controls.Color.BackgroundColor3=C.Colors[color].color:Lerp(bg,.55)
     tools.Controls:FindFirstChild("Size").Text="Pincel: "..({"P","M","G"})[size]; tools.Controls.Draw.Text=drawEnabled and "Pintar: ON" or "Explorar"
     tools.Controls.Draw.BackgroundColor3=drawEnabled and Color3.fromRGB(59,97,91) or card
+    tools.Controls.Space.Text=forceSpatial and "3D: Livre" or "3D: Auto"
+    tools.Controls.Space.BackgroundColor3=forceSpatial and Color3.fromRGB(72,104,145) or card
     tools.Controls.Erase.Text=erase and "Borracha ON" or "Borracha"
     tools.Controls.Erase.BackgroundColor3=erase and Color3.fromRGB(113,61,85) or card
     local trial=ui.Trial
@@ -122,7 +132,8 @@ local function refresh()
         local buffs=player:GetAttribute("FixerReady") and " • Fixador pronto" or ""
         local uses=player:GetAttribute("DiluentUses") or 0
         if uses>0 then buffs..=" • Diluente "..uses end
-        ui.Hint.Text=(erase and "Toque na sua criação para apagar" or (drawEnabled and C.Modes[mode].description or "Modo exploração • ative Pintar para criar"))..buffs
+        local description=mode==1 and forceSpatial and "3D Livre • arraste no espaço; gire a câmera entre traços" or C.Modes[mode].description
+        ui.Hint.Text=(erase and "Toque na sua criação para apagar" or (drawEnabled and description or "Modo exploração • ative Pintar para criar"))..buffs
         ui.Hint.TextColor3=white
     end
 end
@@ -134,6 +145,10 @@ for i=1,#C.Modes do local b=tools.Modes:FindFirstChild("Mode"..i); modeButtons[i
 tools.Controls.Color.Activated:Connect(function() for _=1,#C.Colors do color=color%#C.Colors+1; if available(color) then break end end; refresh() end)
 tools.Controls:FindFirstChild("Size").Activated:Connect(function() size=size%#C.Sizes+1; refresh() end)
 tools.Controls.Draw.Activated:Connect(function() stopStroke(); drawEnabled=not drawEnabled; refresh() end)
+local function toggleSpatial()
+    stopStroke();forceSpatial=not forceSpatial;mode=1;erase=false;drawEnabled=true;refresh()
+end
+tools.Controls.Space.Activated:Connect(toggleSpatial)
 tools.Controls.Erase.Activated:Connect(function() stopStroke(); erase=not erase; drawEnabled=true; refresh() end)
 tools.Controls.Undo.Activated:Connect(function() send("undo") end)
 local current=nil
@@ -311,10 +326,6 @@ local surfaceParams=RaycastParams.new()
 surfaceParams.FilterType=Enum.RaycastFilterType.Include
 surfaceParams.FilterDescendantsInstances={world.Islands,world.Creations}
 surfaceParams.RespectCanCollide=true
-local islandParams=RaycastParams.new()
-islandParams.FilterType=Enum.RaycastFilterType.Include
-islandParams.FilterDescendantsInstances={world.Islands}
-islandParams.RespectCanCollide=true
 local function supportAt(pos,up,down)
     return workspace:Raycast(pos+Vector3.new(0,up or 3,0),Vector3.new(0,-(down or 7),0),surfaceParams)
 end
@@ -325,6 +336,25 @@ local function ray(screenPos)
     local hit=workspace:Raycast(cast.Origin,cast.Direction*360,surfaceParams)
     surfaceParams.RespectCanCollide=true
     if erase then return hit and hit.Position,hit end
+    if mode==1 then
+        if hit and not forceSpatial then
+            local airborne=hit.Normal.Y<.3
+            if not airborne then airPlaneOrigin=nil;airPlaneNormal=nil end
+            return hit.Position,hit,hit.Position.Y,airborne,hit.Instance
+        end
+        -- A camera-facing plane lets the player draw horizontally or vertically in space.
+        local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not root then return nil end
+        if not airPlaneOrigin then
+            airPlaneOrigin=points and points[#points] or root.Position
+            airPlaneNormal=camera.CFrame.LookVector
+        end
+        local denominator=cast.Direction:Dot(airPlaneNormal)
+        if math.abs(denominator)<.01 then return nil end
+        local distance=(airPlaneOrigin-cast.Origin):Dot(airPlaneNormal)/denominator
+        if distance<=0 then return nil end
+        return cast.Origin+cast.Direction*distance,nil,nil,true,nil
+    end
     local surface=hit and hit.Position
     local surfacePart=hit and hit.Instance
     if hit and hit.Normal.Y<.3 then
@@ -357,15 +387,33 @@ local function ray(screenPos)
     return projected,hit,nil,true
 end
 local function resolvedPath()
-    return strokeMode==4 and C.BridgePath(points,landingY) or points
+    if strokeMode~=4 then return points,false end
+    if not spatialStroke then return C.BridgePath(points,landingY),false end
+    -- A direct stroke that starts and ends on land is still a convenient walking bridge.
+    -- Curves, vertical gestures and Free 3D preserve every sampled position.
+    if not forceSpatial and startOnGround and endOnGround and #points>=2 then
+        local delta=points[#points]-points[1]
+        local chord=Vector3.new(delta.X,0,delta.Z).Magnitude
+        local length=0
+        for i=2,#points do
+            local step=points[i]-points[i-1]
+            length+=Vector3.new(step.X,0,step.Z).Magnitude
+        end
+        if chord>=4 and length<=chord*1.035 and math.abs(delta.Y)<=length*limits.bridgeSlope then
+            return C.BridgePath(points,points[#points].Y),false
+        end
+    end
+    return points,true
 end
 local function drawPreview()
-    local affordable,cost,clipped=C.ClipStroke(resolvedPath(),strokeMode,size,player:GetAttribute("Ink") or 0,(player:GetAttribute("DiluentUses") or 0)>0)
+    local resolved,spatial=resolvedPath()
+    local affordable,cost,clipped=C.ClipStroke(resolved,strokeMode,size,player:GetAttribute("Ink") or 0,(player:GetAttribute("DiluentUses") or 0)>0)
     local used=0
     if #affordable>=2 then
-        local path,width,height=C.GeometryPoints(affordable,strokeMode,size)
+        local path,width,height=C.GeometryPoints(affordable,strokeMode,size,spatial)
         for i=2,#path do
             local a,b=path[i-1],path[i]
+            if (b-a).Magnitude<=.05 then continue end
             used+=1
             local part=previewParts[used]
             if not part then
@@ -375,21 +423,33 @@ local function drawPreview()
                 part.Parent=preview;previewParts[used]=part
             end
             part.Size=Vector3.new(width,math.max(.12,height),(b-a).Magnitude+width*.65)
-            part.CFrame=CFrame.lookAt((a+b)/2,b)
+            part.CFrame=C.StrokeFrame(a,b)
             part.Color=C.Colors[color].color;part.Transparency=.45
         end
     end
     for i=used+1,#previewParts do previewParts[i].Transparency=1 end
-    local toolName=strokeMode~=mode and "Ponte automática" or C.Modes[strokeMode].name
+    local toolName=spatial and "Tinta 3D" or strokeMode~=mode and "Ponte automática" or C.Modes[strokeMode].name
     ui.Hint.Text=cost>0 and string.format("%s • %d pigmentos%s",toolName,cost,clipped and " • limite atingido" or "")
         or "Recuperando pigmento — mínimo 4"
 end
 local function addPoint(pos,final,surfaceY,overAir,surfacePart)
     local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     if not root then return end
+    if mode==1 and (overAir or spatialStroke) then
+        -- Match the server's finite construction area and reach, even when aiming at the sky.
+        local delta=pos-root.Position
+        if delta.Magnitude>limits.reach-2 then pos=root.Position+delta.Unit*(limits.reach-2);overAir=true end
+        local bounded=Vector3.new(math.clamp(pos.X,-190,190),math.clamp(pos.Y,-.9,235),math.clamp(pos.Z,-1850,85))
+        if bounded~=pos then pos=bounded;overAir=true end
+    end
     local first=points[1]
     if not first then
         if (pos-root.Position).Magnitude<=limits.reach then
+            if mode==1 then
+                startOnGround=not overAir
+                endOnGround=startOnGround
+                if overAir then spatialStroke=true;strokeMode=4 end
+            end
             table.insert(points,pos);landingY=pos.Y
         end
         return
@@ -407,20 +467,13 @@ local function addPoint(pos,final,surfaceY,overAir,surfacePart)
         end
         if crossesGap then
             strokeMode=4
-            for i,v in points do points[i]=Vector3.new(v.X,first.Y,v.Z) end
-            last=points[#points]
+            spatialStroke=true
         end
     end
-    if C.FreeSpan(strokeMode) then
+    if C.FreeSpan(strokeMode) and not spatialStroke then
         if strokeMode==4 then
             if surfaceY then landingY=surfaceY end
-            if mode==1 then
-                local landing=workspace:Raycast(pos+Vector3.new(0,36,0),Vector3.new(0,-76,0),islandParams)
-                if landing and landing.Instance:GetAttribute("PaintSurface") and math.abs(landing.Position.Y-first.Y)<=35 then
-                    landingY=landing.Position.Y;surfacePart=landing.Instance;surfaceY=landingY
-                end
-            end
-            if surfaceY then pos=C.SnapLanding(first,pos,surfacePart) end
+            if final and surfaceY then pos=C.SnapLanding(last,pos,surfacePart) end
         end
         pos=Vector3.new(pos.X,first.Y,pos.Z)
         local delta=Vector3.new(pos.X-root.Position.X,0,pos.Z-root.Position.Z)
@@ -430,13 +483,15 @@ local function addPoint(pos,final,surfaceY,overAir,surfacePart)
             pos=Vector3.new(root.Position.X,first.Y,root.Position.Z)+delta.Unit*radius
         end
     elseif (pos-root.Position).Magnitude>limits.reach then return end
-    if strokeMode==4 and mode==1 then
-        points=C.AutoBridgePath(first,pos,landingY)
-        drawPreview()
-        return
+    if mode==1 then
+        endOnGround=not overAir
     end
     local distance=(pos-last).Magnitude
-    if distance<(final and .4 or 3) or #points>=limits.points then drawPreview();return end
+    local spacing=mode==1 and 1.15 or 3
+    if distance<(final and .4 or spacing) or #points>=limits.points then
+        if final then drawPreview() end
+        return
+    end
     local count=math.min(limits.points-#points,math.ceil(distance/5))
     for i=1,count do
         local sample=last:Lerp(pos,math.min(1,i*5/distance))
@@ -444,42 +499,59 @@ local function addPoint(pos,final,surfaceY,overAir,surfacePart)
             local support=supportAt(sample)
             if not support or math.abs(support.Position.Y-sample.Y)>3.5 then break end
         end
-        table.insert(points,sample)
+        local previous=points[#points-1]
+        local current=points[#points]
+        if mode==1 and previous and (sample-previous).Magnitude<=10 then
+            local a=current-previous;local b=sample-current
+            if a.Magnitude>.05 and b.Magnitude>.05 and a.Unit:Dot(b.Unit)>.9995 then
+                points[#points]=sample
+            else table.insert(points,sample) end
+        else table.insert(points,sample) end
     end
     drawPreview()
 end
-local activeInput=nil
 UserInputService.InputBegan:Connect(function(input,processed)
     if processed or panel.Visible then return end
     local k=input.KeyCode
     if k.Value>=Enum.KeyCode.One.Value and k.Value<=Enum.KeyCode.Six.Value then choose(k.Value-Enum.KeyCode.One.Value+1); return end
     if k==Enum.KeyCode.Z then send("undo"); return elseif k==Enum.KeyCode.X then erase=not erase; refresh(); return end
+    if k==Enum.KeyCode.F then toggleSpatial();return end
     if not drawEnabled or (input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch) then return end
-    local at=Vector2.new(input.Position.X,input.Position.Y); local pos,hit=ray(at)
+    if activeInput then return end
+    if not erase then stopStroke();points={};strokeMode=mode end
+    local at=Vector2.new(input.Position.X,input.Position.Y); local pos,hit,height,overAir,surfacePart=ray(at)
     if erase then if hit then local m=hit.Instance:FindFirstAncestorOfClass("Model"); if m and m.Parent==world.Creations then send("erase",m) end end; return end
-    if not pos and (mode==1 or C.FreeSpan(mode)) then
+    if not pos and C.FreeSpan(mode) then
         local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
         local floor=root and supportAt(root.Position,0,8)
         pos=floor and floor.Position
     end
-    if not pos then return end
-    stopStroke(); activeInput=input; points={};strokeMode=mode;addPoint(pos)
+    if not pos then stopStroke();return end
+    activeInput=input;addPoint(pos,false,height,overAir,surfacePart)
+    if #points==0 then stopStroke() end
 end)
-UserInputService.InputChanged:Connect(function(input)
+local function samplePointer(position,final)
     if not points then return end
-    if input.UserInputType==Enum.UserInputType.MouseMovement or input==activeInput then
-        local p,_,height,overAir,surfacePart=ray(Vector2.new(input.Position.X,input.Position.Y))
-        if p then addPoint(p,false,height,overAir,surfacePart) end
+    local pos,_,height,overAir,surfacePart=ray(position)
+    if pos then addPoint(pos,final,height,overAir,surfacePart) end
+end
+UserInputService.InputChanged:Connect(function(input)
+    if not points or not activeInput then return end
+    if input==activeInput or (activeInput.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseMovement) then
+        samplePointer(Vector2.new(input.Position.X,input.Position.Y),false)
     end
 end)
 UserInputService.InputEnded:Connect(function(input)
-    if input~=activeInput or not points then return end
-    local position,_,height,overAir,surfacePart=ray(Vector2.new(input.Position.X,input.Position.Y))
-    if position then addPoint(position,true,height,overAir,surfacePart) end
-    local final=resolvedPath();local finalMode=strokeMode;activeInput=nil;stopStroke();refresh()
-    if #final==1 then local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if root then table.insert(final,final[1]+root.CFrame.LookVector*1.6*Vector3.new(1,0,1)) end end
-    if #final>=2 then send("draw",{mode=finalMode,color=color,size=size,points=final,auto=mode==1 and finalMode==4}) end
+    if not points or not activeInput then return end
+    local mouse=activeInput.UserInputType==Enum.UserInputType.MouseButton1
+    if input~=activeInput and not (mouse and input.UserInputType==Enum.UserInputType.MouseButton1) then return end
+    local position=Vector2.new(input.Position.X,input.Position.Y)
+    samplePointer(position,true)
+    local final,spatial=resolvedPath();local finalMode=strokeMode;stopStroke();refresh()
+    if #final==1 and mode~=1 then local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart"); if root then table.insert(final,final[1]+root.CFrame.LookVector*1.6*Vector3.new(1,0,1)) end end
+    if #final>=2 then send("draw",{mode=finalMode,color=color,size=size,points=final,auto=mode==1 and finalMode==4,spatial=spatial}) end
 end)
+UserInputService.WindowFocusReleased:Connect(stopStroke)
 local function updatePickupVisuals()
     local now=workspace:GetServerTimeNow()
     for _,group in pickupFolder:GetChildren() do

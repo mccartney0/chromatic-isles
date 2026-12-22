@@ -1,6 +1,6 @@
 local C = {}
 C.Modes = {
-    {name="Tinta", description="Pinte o chão; ao arrastar sobre o abismo, crie uma ponte", stars=0, cost=1},
+    {name="Tinta", description="Segure e arraste no chão ou no ar • 3D Livre para desenhar no espaço", stars=0, cost=1},
     {name="Estrutura", description="Construa muros e plataformas sólidas", stars=0, cost=2},
     {name="Rampa", description="Suba patamares desenhando a partir da borda", stars=0, cost=3},
     {name="Ponte", description="Atravesse vãos e conecte construções", stars=0, cost=3},
@@ -97,7 +97,7 @@ function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths,passes)
     return base+C.Stats(xp,brushIndex,equipped,rebirths,passes).durationBonus
 end
 C.Sizes = {1.3,2.3,3.5}
-C.StrokeLimits = {points=40,reach=120,length=150,maxStep=14,bridgeSlope=.65}
+C.StrokeLimits = {points=64,reach=120,length=150,maxStep=14,bridgeSlope=.65}
 function C.FreeSpan(mode)
     return mode==2 or mode==3 or mode==4
 end
@@ -150,14 +150,14 @@ function C.AutoBridgePath(first,destination,height)
     return C.BridgePath(points,height)
 end
 -- Keep the control points for recipes and cost, but render straight sections as one solid.
-function C.GeometryPoints(points,mode,size)
-    local width=C.StrokeWidth(mode,size)
-    local height=mode==1 and .09 or mode==2 and width*2 or mode==5 and width or mode==6 and .42 or .65
+function C.GeometryPoints(points,mode,size,spatial)
+    local width=spatial and math.max(2.3,C.Sizes[size]) or C.StrokeWidth(mode,size)
+    local height=spatial and width or mode==1 and .09 or mode==2 and width*2 or mode==5 and width or mode==6 and .42 or .65
     local path={}
     local run=0
     for i,v in points do
         if i>1 then run+=(v-points[i-1]).Magnitude end
-        local offset=mode==1 and .085 or mode==2 and (.28+height/2) or mode==3 and (math.min(run*.23,12)+.4)
+        local offset=spatial and 0 or mode==1 and .085 or mode==2 and (.28+height/2) or mode==3 and (math.min(run*.23,12)+.4)
             or mode==4 and -.1 or mode==5 and (.4+height/2) or .28
         path[i]=v+Vector3.new(0,offset,0)
     end
@@ -171,6 +171,12 @@ function C.GeometryPoints(points,mode,size)
     end
     if #path>1 then table.insert(merged,path[#path]) end
     return merged,width,height
+end
+function C.StrokeFrame(a,b)
+    local direction=(b-a).Unit
+    local up=math.abs(direction.Y)>.95 and Vector3.zAxis or Vector3.yAxis
+    local midpoint=(a+b)/2
+    return CFrame.lookAt(midpoint,midpoint+direction,up)
 end
 function C.ClipStroke(points,mode,size,ink,diluted)
     local budget=math.floor(math.max(0,ink))

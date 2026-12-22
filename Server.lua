@@ -198,8 +198,7 @@ local function reclaim(player,model)
 end
 local function segment(parent,a,b,width,height,color,mode,material)
     local d=b-a; local p=Instance.new("Part"); p.Name="StrokeSegment"; p.Size=Vector3.new(width,height,d.Magnitude+width*.65)
-    local mid=(a+b)/2
-    p.CFrame=CFrame.lookAt(mid,mid+d); p.Color=color; p.Material=material or Enum.Material.SmoothPlastic
+    p.CFrame=Catalog.StrokeFrame(a,b); p.Color=color; p.Material=material or Enum.Material.SmoothPlastic
     p.Anchored=true; p.CanCollide=mode~=1; p.CanTouch=mode==6; p.CanQuery=true
     p.CastShadow=mode~=1 and mode~=6; p.TopSurface=Enum.SurfaceType.Smooth; p.BottomSurface=Enum.SurfaceType.Smooth; p.Parent=parent
     return p
@@ -219,15 +218,16 @@ local function bounce(character,part)
     local player=Players:GetPlayerFromCharacter(character)
     if player then event:FireClient(player,"Bounce",part) end
 end
-local function build(player,mode,colorIndex,size,points,cost,restored)
+local function build(player,mode,colorIndex,size,points,cost,restored,spatial)
     local p,s=Profiles.Data[player],runtime[player]; local color=Catalog.Colors[colorIndex].color
     local m=Instance.new("Model"); m.Name="Creation_"..HttpService:GenerateGUID(false); m:SetAttribute("Owner",player.UserId); m:SetAttribute("Mode",mode); m:SetAttribute("Salvage",restored and 0 or math.max(1,math.floor(cost*.35)))
     m:SetAttribute("ColorIndex",colorIndex); m:SetAttribute("BrushSize",size)
+    if spatial then m:SetAttribute("SpatialPaint",true) end
     local duration=Catalog.Duration(p.xp,p.brush,s.activeStage,mode,p.equipped,p.rebirths,s.passes)*setting("creationDurationMultiplier",1,.5,2)
     if p.fixerReady then duration+=Catalog.Consumables.Fixer.duration end
     m:SetAttribute("ExpiresAt",workspace:GetServerTimeNow()+duration)
     local segments={}; local material=Catalog.Colors[colorIndex].material
-    local path,width,h=Catalog.GeometryPoints(points,mode,size)
+    local path,width,h=Catalog.GeometryPoints(points,mode,size,spatial)
     for i=2,#path do
         local a,b=path[i-1],path[i]
         if (b-a).Magnitude>.05 then
@@ -253,7 +253,7 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
     end
     table.insert(s.models,m)
     while #s.models>24 do removeModel(s,s.models[1]) end
-    s.lastStroke={mode=mode,color=colorIndex,size=size,points=points}
+    s.lastStroke={mode=mode,color=colorIndex,size=size,points=points,spatial=spatial}
     if not restored then p.strokes+=1; if mode~=1 then p.builds+=1 end; earnXP(p,math.min(8,math.max(1,math.floor(cost/10)))); missions(player) end
     s.ink-=cost
     event:FireClient(player,"Created",m,mode)
@@ -273,6 +273,7 @@ local function draw(player,payload,restored)
     local p,s=Profiles.Data[player],runtime[player]; local root=characterRoot(player)
     if not p or not s or not root or type(payload)~="table" then return end
     local mode,color,size,points=payload.mode,payload.color,payload.size,payload.points
+    local spatial=mode==4 and payload.spatial==true
     local limits=Catalog.StrokeLimits
     if not validIndex(mode,#Catalog.Modes) or not allowedColor(p,s,color) or not validIndex(size,#Catalog.Sizes) or type(points)~="table" or #points<2 or #points>limits.points then return end
     if countStars(p)<Catalog.Modes[mode].stars then message(player,"Colete mais estrelas para liberar esta ferramenta."); return end
@@ -283,28 +284,27 @@ local function draw(player,payload,restored)
         if i>1 then
             local delta=v-points[i-1]
             if delta.Magnitude<.05 or delta.Magnitude>limits.maxStep then return end
-            if mode==4 and math.abs(delta.Y)>Vector3.new(delta.X,0,delta.Z).Magnitude*limits.bridgeSlope+.06 then return end
+            if mode==4 and not spatial and math.abs(delta.Y)>Vector3.new(delta.X,0,delta.Z).Magnitude*limits.bridgeSlope+.06 then return end
         end
-        if not Catalog.FreeSpan(mode) or i==1 then
+        if not Catalog.FreeSpan(mode) or (i==1 and not spatial) then
             local hit=workspace:Raycast(v+Vector3.new(0,3,0),Vector3.new(0,-7,0),params)
             if not hit or math.abs(hit.Position.Y-v.Y)>3.5 then return end
         elseif mode~=4 and math.abs(v.Y-points[1].Y)>1.5 then return end
     end
-    if mode==4 and payload.auto==true and not restored then
+    if mode==4 and payload.auto==true and not restored and not spatial then
         local first,ending=points[1],points[#points]
         local islandParams=RaycastParams.new();islandParams.FilterType=Enum.RaycastFilterType.Include
         islandParams.FilterDescendantsInstances={world.Islands};islandParams.RespectCanCollide=true
         local landing=workspace:Raycast(ending+Vector3.new(0,36,0),Vector3.new(0,-76,0),islandParams)
-        if landing and landing.Instance:GetAttribute("PaintSurface") and math.abs(landing.Position.Y-first.Y)<=35 then
-            local target=Catalog.SnapLanding(first,ending,landing.Instance)
-            local adjusted=Catalog.AutoBridgePath(first,target,landing.Position.Y)
+        if landing and landing.Instance:GetAttribute("PaintSurface") and math.abs(landing.Position.Y-first.Y)<=35 and math.abs(landing.Position.Y-ending.Y)<4 then
+            local adjusted=Catalog.BridgePath(points,landing.Position.Y)
             if #adjusted>=2 and (adjusted[#adjusted]-root.Position).Magnitude<=limits.reach+1 then points=adjusted end
         end
     end
     local affordable,cost,clipped=Catalog.ClipStroke(points,mode,size,s.ink,p.diluentUses>0)
     if cost==0 then message(player,"Aguarde pelo menos 4 pigmentos para criar."); return end
     if restored and clipped then message(player,"O projeto salvo precisa de mais pigmento."); return end
-    if build(player,mode,color,size,affordable,cost,restored) and clipped then
+    if build(player,mode,color,size,affordable,cost,restored,spatial) and clipped then
         message(player,"Traço criado até o limite disponível.")
     end
 end
@@ -462,12 +462,12 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         if not stroke then return end
         if #p.gallery>=Catalog.GalleryCapacity(s.passes) then message(player,"Galeria cheia. Libere um espaço ou expanda na loja."); return end
         local points={}; local origin=stroke.points[1]; for _,v in stroke.points do local d=v-origin; table.insert(points,{d.X,d.Y,d.Z}) end
-        table.insert(p.gallery,{mode=stroke.mode,color=stroke.color,size=stroke.size,points=points}); sync(player); message(player,"Criação guardada na galeria.")
+        table.insert(p.gallery,{mode=stroke.mode,color=stroke.color,size=stroke.size,points=points,spatial=stroke.spatial==true}); sync(player); message(player,"Criação guardada na galeria.")
     elseif kind=="placeArt" and validIndex(arg,#p.gallery) then
         local r=p.gallery[arg]; local root=characterRoot(player); if not root then return end
         local origin=root.Position+root.CFrame.LookVector*8-Vector3.new(0,3,0); local points={}
         for _,v in r.points do table.insert(points,origin+Vector3.new(v[1],v[2],v[3])) end
-        draw(player,{mode=r.mode,color=r.color,size=r.size,points=points},true)
+        draw(player,{mode=r.mode,color=r.color,size=r.size,points=points,spatial=r.spatial==true},true)
     elseif kind=="deleteArt" and validIndex(arg,#p.gallery) then table.remove(p.gallery,arg); sync(player)
     end
 end)

@@ -165,8 +165,8 @@ for i,n in toolNames do
     lock.TextXAlignment=Enum.TextXAlignment.Right
 end
 local ctr=frame(tools,"Controls",UDim2.fromOffset(598,35),UDim2.fromOffset(8,80),ink);ctr.BackgroundTransparency=1
-for i,o in {{"Color","Cor: Coral"},{"Size","Pincel: P"},{"Draw","Desenhar ON"},{"Erase","Borracha"},{"Undo","Desfazer"}} do
-    button(ctr,o[1],o[2],UDim2.fromOffset(114,34),UDim2.fromOffset((i-1)*121,0)).TextSize=12
+for i,o in {{"Color","Cor: Coral"},{"Size","Pincel: P"},{"Space","3D: Auto"},{"Draw","Desenhar ON"},{"Erase","Borracha"},{"Undo","Desfazer"}} do
+    button(ctr,o[1],o[2],UDim2.fromOffset(96,34),UDim2.fromOffset((i-1)*100,0)).TextSize=12
 end
 local hint=label(gui,"Hint","Arraste para pintar",UDim2.fromOffset(614,30),UDim2.new(.5,0,1,-141),13,white)
 hint.AnchorPoint=Vector2.new(.5,1);hint.TextXAlignment=Enum.TextXAlignment.Center;hint.BackgroundColor3=ink;hint.BackgroundTransparency=.14

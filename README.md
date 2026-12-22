@@ -7,15 +7,17 @@ Sandbox multiplayer de pintura e construção 3D no Roblox. Desenvolvido para a 
 - Abra `Chromatic Isles.rbxl` no Roblox Studio para editar o mapa e testar o jogo completo.
 - Use o modo **Play** para testar individualmente ou **Server and Clients** para multiplayer.
 - Arraste no cenário para pintar ou criar objetos. Use as teclas 1 a 6, ou os botões da interface, para selecionar ferramentas. Z desfaz o último desenho e X alterna a borracha.
+- A ferramenta Tinta acompanha o gesto no chão e no ar. Alterne `3D: Auto` e `3D: Livre` pelo botão da HUD ou pela tecla F. No modo livre, arraste para desenhar no plano da câmera, inclusive na vertical; gire a câmera entre traços para desenhar em outros ângulos do espaço.
 - Pontes e rampas estão disponíveis desde o início. Comece em uma superfície firme, arraste sobre o vazio e continue a partir da extremidade da última construção. As estruturas são compartilhadas entre jogadores.
 - A prévia mostra quanto pigmento o traço consome. Um traço maior que o saldo é interrompido no ponto alcançável, preservando a parte construída.
-- Com Tinta, arrastar da borda através do vazio transforma o traço em uma ponte automática. A ponte se ajusta à altura e à borda da ilha de destino; o jogador pode continuar uma criação própria ou de outro jogador.
+- Com Tinta, arrastar diretamente da borda até outra superfície cria uma ponte automática com inclinação suave. Traços livres no ar preservam suas curvas e alturas, formando sólidos 3D com pigmento limitado. Os desenhos espaciais também podem ser guardados e recriados pela galeria.
 - O menu Guia explica as seis ferramentas e as corridas. Esculturas são pesos físicos para ativar placas e portões nas fases avançadas; cada circuito é uma corrida opcional com prêmio inicial e recorde pessoal.
 - A experiência privada encontra-se em [Chromatic Isles](https://www.roblox.com/games/83164753714467/Chromatic-Isles).
 
 ## Sistemas
 
 - Pintura, estruturas, rampas, pontes, esculturas físicas e trampolins.
+- Revisão 39: desenho espacial por arraste, com modo automático e modo 3D Livre. Teste no Studio validou traços com curvas no chão, curvas e segmentos verticais suspensos, clique sem criação, ponte automática, limite de pigmento e recriação espacial na galeria.
 - 18 fases progressivas cooperativas, 65 estrelas e 95 marcas, missões, XP, níveis, tintas, pincéis, moedas e galeria pessoal.
 - Criações replicadas no servidor com controle de propriedade e limites de tamanho, distância e quantidade.
 - Reciclagem de criações, salvamento de perfis e processamento de pagamentos com reconciliação de recibos.
