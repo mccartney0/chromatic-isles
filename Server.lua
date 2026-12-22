@@ -95,7 +95,7 @@ local function travel(player,stageIndex)
     local p,s=Profiles.Data[player],runtime[player]
     local stage=Catalog.Stages[stageIndex]
     if not p or not s or not stage or not Catalog.CanTravel(stageIndex,p.stage,p.rebirths) then return end
-    s.activeStage=stageIndex
+    s.activeStage=stageIndex; s.checkpoint=nil; s.checkpointIndex=0; player:SetAttribute("RouteCheckpoint",0)
     local root=characterRoot(player)
     if root then
         root.CFrame=CFrame.new(stage.spawn)
@@ -120,7 +120,7 @@ local function checkStage(player)
     message(player,"FASE CONCLUÍDA! +"..stage.reward.." moedas. Abra Fases para avançar.")
     sync(player)
 end
-local function contribute(player,mode,points)
+local function contribute(player,mode,points,size,model,settled)
     local p,s=Profiles.Data[player],runtime[player]
     local stage=Catalog.Stages[s.activeStage]
     if not stage then return end
@@ -130,6 +130,22 @@ local function contribute(player,mode,points)
     local changed=false
     for j,target in stage.targets do
         if mode~=Catalog.TargetMode(stage,j) then continue end
+        local recipe=stage.recipes and stage.recipes[j]
+        if recipe then
+            if (points[1]-target).Magnitude>5 then continue end
+            if length<recipe.minLength or (points[#points]-recipe.goal).Magnitude>5 or size<(recipe.minSize or 1) then
+                message(player,"Desafio: "..recipe.label..". Ligue as marcas A e B.")
+                continue
+            end
+            if recipe.weight then
+                if not settled or not model.Parent or not model.PrimaryPart then continue end
+                local part=model.PrimaryPart
+                if (part.Position-target).Magnitude>7 or part.AssemblyLinearVelocity.Magnitude>8 or part.Position.Y<target.Y-.6 then
+                    message(player,"A escultura precisa repousar na placa de peso.")
+                    continue
+                end
+            end
+        end
         for _,point in points do
             if (point-target).Magnitude<=6 then
                 if p.stage==s.activeStage then p.stageTargets[tostring(j)]=true end
@@ -141,6 +157,12 @@ local function contribute(player,mode,points)
                     if marker then
                         marker.Color=Color3.fromRGB(102,239,154)
                         marker.BillboardGui.Label.Text="✓ Concluída"
+                    end
+                    local gate=world.ChallengeGates:FindFirstChild(key)
+                    if gate then
+                        gate.CanCollide=false; gate.CanQuery=false; gate.Transparency=.82
+                        gate.Color=Color3.fromRGB(102,239,154)
+                        message(player,"Portão desbloqueado para o grupo!")
                     end
                     changed=true
                 end
@@ -239,7 +261,16 @@ local function build(player,mode,colorIndex,size,points,cost,restored)
     if not restored then p.strokes+=1; if mode~=1 then p.builds+=1 end; earnXP(p,math.min(8,math.max(1,math.floor(cost/10)))); missions(player) end
     s.ink-=cost
     event:FireClient(player,"Created",m,mode)
-    if not restored then contribute(player,mode,points) end
+    if not restored then
+        local activeStage=s.activeStage
+        if mode==5 and Catalog.Stages[activeStage].recipes then
+            task.delay(1.1,function()
+                if runtime[player]==s and s.activeStage==activeStage and m.Parent==creations then
+                    contribute(player,mode,points,size,m,true); sync(player)
+                end
+            end)
+        else contribute(player,mode,points,size,m,false) end
+    end
     sync(player); return true
 end
 local function draw(player,payload,restored)
@@ -251,7 +282,7 @@ local function draw(player,payload,restored)
     local total=0; local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Include; params.FilterDescendantsInstances={world.Islands,creations}; params.RespectCanCollide=true
     for i=1,#points do
         local v=points[i]
-        if not isVector(v) or (v-root.Position).Magnitude>76 or math.abs(v.X)>190 or v.Z>85 or v.Z< -1250 or v.Y< -1 or v.Y>85 or (v-Vector3.new(0,0,11)).Magnitude<8 then return end
+        if not isVector(v) or (v-root.Position).Magnitude>76 or math.abs(v.X)>190 or v.Z>85 or v.Z< -1850 or v.Y< -1 or v.Y>235 or (v-Vector3.new(0,0,11)).Magnitude<8 then return end
         if i>1 then local d=(v-points[i-1]).Magnitude; if d<.4 or d>14 then return end; total+=d end
         if mode~=4 or i==1 then
             local hit=workspace:Raycast(v+Vector3.new(0,3,0),Vector3.new(0,-7,0),params)
@@ -278,11 +309,11 @@ local function addPlayer(player)
     if player.Parent~=Players then Profiles.Release(player); return end
     local p=Profiles.Data[player]; local ls=Instance.new("Folder",player); ls.Name="leaderstats"
     for _,n in {"Stars","Level","Rebirths"} do local v=Instance.new("IntValue",ls); v.Name=n end
-    runtime[player]={ink=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths).capacity,models={},passes={},last=0,drawLast=0,activeStage=Catalog.Checkpoint(p.stage,p.rebirths),lastTravel=0,harvested={}}
+    runtime[player]={ink=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths).capacity,models={},passes={},last=0,drawLast=0,activeStage=Catalog.Checkpoint(p.stage,p.rebirths),lastTravel=0,checkpointIndex=0,harvested={}}
     local function spawnAtCheckpoint(character)
         local root=character:WaitForChild("HumanoidRootPart",10)
         local state=runtime[player]
-        if root and state then root.CFrame=CFrame.new(Catalog.Stages[state.activeStage].spawn); applyEquipment(player) end
+        if root and state then root.CFrame=CFrame.new(state.checkpoint or Catalog.Stages[state.activeStage].spawn); applyEquipment(player) end
     end
     player.CharacterAdded:Connect(spawnAtCheckpoint)
     if player.Character then task.spawn(spawnAtCheckpoint,player.Character) end
@@ -314,7 +345,21 @@ task.spawn(function() while task.wait(.25) do
         if removed then player:SetAttribute("Creations",#s.models) end
         local root=characterRoot(player)
         if not root then continue end
-        if root.Position.Y< -30 then root.CFrame=CFrame.new(Catalog.Stages[s.activeStage].spawn); root.AssemblyLinearVelocity=Vector3.zero end
+        local stage=Catalog.Stages[s.activeStage]
+        if stage.route then
+            for i,platform in stage.route do
+                local checkpoint=platform.checkpoint or platform.pos
+                if i>s.checkpointIndex and (root.Position-checkpoint).Magnitude<=6 then
+                    s.checkpointIndex=i
+                    s.checkpoint=checkpoint+Vector3.new(0,4,0)
+                    player:SetAttribute("RouteCheckpoint",i)
+                    message(player,"Checkpoint "..i.."/"..#stage.route.." ativado!")
+                end
+            end
+        end
+        local checkpoint=s.checkpoint or stage.spawn
+        local fallY=stage.route and stage.spawn.Y-24 or -30
+        if root.Position.Y<fallY then root.CFrame=CFrame.new(checkpoint); root.AssemblyLinearVelocity=Vector3.zero end
         local below=workspace:Raycast(root.Position,Vector3.new(0,-4.8,0),bounceRay)
         if below and below.Instance.Parent:IsA("Model") and below.Instance.Parent:GetAttribute("Mode")==6 then bounce(player.Character,below.Instance) end
         for _,star in world.Stars:GetChildren() do local key=tostring(star:GetAttribute("StarId") or tonumber(star.Name:match("%d+$"))); if not p.stars[key] and (root.Position-star.Position).Magnitude<5.2 and (not star:GetAttribute("RequiredRebirth") or p.rebirths>=star:GetAttribute("RequiredRebirth")) then

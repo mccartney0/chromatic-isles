@@ -12,7 +12,7 @@ Sandbox multiplayer de pintura e construção 3D no Roblox. Desenvolvido para a 
 ## Sistemas
 
 - Pintura, estruturas, rampas, pontes, esculturas físicas e trampolins.
-- 14 fases progressivas cooperativas, 50 estrelas e 72 marcas, missões, XP, níveis, tintas, pincéis, moedas e galeria pessoal.
+- 18 fases progressivas cooperativas, 65 estrelas e 95 marcas, missões, XP, níveis, tintas, pincéis, moedas e galeria pessoal.
 - Criações replicadas no servidor com controle de propriedade e limites de tamanho, distância e quantidade.
 - Reciclagem de criações, salvamento de perfis e processamento de pagamentos com reconciliação de recibos.
 
@@ -24,7 +24,11 @@ O pigmento é consumido ao criar e se recupera gradualmente. Cada nível concede
 
 ## Renascimento e mundos
 
-O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galeria, pincéis e equipamentos adquiridos. Cada renascimento dá +10 de pigmento máximo, +0,25 de regeneração por segundo, +2 segundos de duração e +10% de ganho de XP, até dez renascimentos. Os primeiros três desbloqueiam respectivamente Mar de Vidro (fases 9 e 10), Forja de Âmbar (11 e 12) e Nebulosa de Tinta (13 e 14), após concluir as fases anteriores e alcançar o nível requerido.
+O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galeria, pincéis e equipamentos adquiridos. Cada renascimento dá +10 de pigmento máximo, +0,25 de regeneração por segundo, +2 segundos de duração e +10% de ganho de XP, até dez renascimentos. Os cinco primeiros desbloqueiam respectivamente Mar de Vidro (fases 9 e 10), Forja de Âmbar (11 e 12), Nebulosa de Tinta (13 e 14), Cordilheira dos Ventos (15 e 16) e Coroa Celestial (17 e 18), após concluir as fases anteriores e alcançar o nível requerido.
+
+## Fases de altitude
+
+As quatro fases finais apresentam abismos, terraços de altura crescente, uma muralha e portões de contrapeso. O jogador desenha entre as marcas A e B, respeitando ferramenta, comprimento e espessura exigidos. Rampas precisam acompanhar o eixo da subida, pontes alcançar a margem oposta, esculturas repousar nas placas de peso e plataformas de impulso lançar jogadores para terraços elevados. O servidor valida cada receita; o portão abre para o grupo. Checkpoints pessoais recuperam quedas durante a escalada. A última fase chega a 205m de altitude.
 
 ## Equipamentos e exploração
 
@@ -44,10 +48,12 @@ O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galer
 | `Client.lua` | Interface, desenho e interações locais. |
 | `Profiles.lua` | Persistência, bloqueio de sessão e recibos. |
 | `Catalog.lua` | Ferramentas, preços e progressão. |
-| `BuildWorld.lua`, `BuildUI.lua`, `BuildStages.lua`, `BuildRebirthWorlds.lua` | Geradores usados na construção inicial. |
+| `BuildWorld.lua`, `BuildUI.lua`, `BuildStages.lua`, `BuildRebirthWorlds.lua`, `BuildAltitudeCourses.lua` | Geradores usados na construção inicial. |
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Revisão 20 publicada privadamente e confirmada no Creator Hub. Teste de dois clientes validou bloqueio das fases altas, rejeição de uma rampa curta, subida física pela rampa, travessia física de ponte, salto com plataforma de impulso, abertura de portões por peso, checkpoints e todas as 23 receitas das quatro novas fases.
 
 - Revisão 18 privada publicada e os quatro novos passes confirmados à venda via Open Cloud. Teste simulado de dois clientes validou isolamento de benefícios, tintas, mochila, capacidade, duração, galeria e prevenção de desbloqueio por moedas.
 
@@ -73,5 +79,3 @@ O Renascimento reinicia o XP e o nível e mantém moedas, estrelas, fases, galer
 Universe ID: `10792822679`. Place ID: `83164753714467`.
 
 Os pacotes de moedas são processados no servidor pela experiência publicada, com persistência via `UpdateAsync`. Os Game Passes são verificados no servidor pelo MarketplaceService. Os benefícios permanentes permanecem associados à conta Roblox, inclusive após renascimento. Os testes no Studio usam dados isolados. A classificação da experiência é Moderada devido à criação livre visível entre jogadores; a publicação continua privada.
-
-

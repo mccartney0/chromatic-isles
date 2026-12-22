@@ -59,8 +59,8 @@ C.Upgrades = {
 }
 C.Rebirth = {capacity=10,regen=.25,duration=2,xpBonus=.10,maximum=10}
 function C.RebirthRequirement(count)
-    local stage=({9,11,13})[count+1] or 15
-    local level=({5,4,4})[count+1] or math.min(12,5+count-3)
+    local stage=({9,11,13,15,17})[count+1] or 19
+    local level=({5,4,4,5,5})[count+1] or math.min(12,6+count-5)
     return level,stage
 end
 function C.CanTravel(stageIndex,completedStage,rebirths)
@@ -120,6 +120,89 @@ C.Stages = {
     {name="Forja de Âmbar • Fundição",world="Forja de Âmbar",rebirth=2,center=Vector3.new(0,34,-950),spawn=Vector3.new(-48,38,-940),stars={42,43,44},mode=4,targetModes={4,2,4,5,6,1},duration=69,regen=.71,reward=5500,xp=1850,description="Una as plataformas da fundição e ative o cristal central.",targets={Vector3.new(-25,34,-950),Vector3.new(-46,34,-967),Vector3.new(20,34,-950),Vector3.new(3,34,-967),Vector3.new(55,34,-950),Vector3.new(64,34,-967)}},
     {name="Nebulosa de Tinta • Órbita",world="Nebulosa de Tinta",rebirth=3,center=Vector3.new(0,38,-1060),spawn=Vector3.new(-48,42,-1050),stars={45,46,47},mode=4,targetModes={4,3,4,6,5,1,2},duration=70,regen=.70,reward=6300,xp=2100,description="Interligue asteroides e domine todas as ferramentas.",targets={Vector3.new(-25,38,-1060),Vector3.new(-46,38,-1077),Vector3.new(20,38,-1060),Vector3.new(3,38,-1077),Vector3.new(55,38,-1060),Vector3.new(64,38,-1077),Vector3.new(60,38,-1045)}},
     {name="Nebulosa de Tinta • Núcleo",world="Nebulosa de Tinta",rebirth=3,center=Vector3.new(0,46,-1170),spawn=Vector3.new(-48,50,-1160),stars={48,49,50},mode=4,targetModes={4,2,4,3,5,6,1,4},duration=72,regen=.68,reward=7500,xp=2500,description="Complete a obra final com construções cooperativas.",targets={Vector3.new(-25,46,-1170),Vector3.new(-46,46,-1187),Vector3.new(20,46,-1170),Vector3.new(3,46,-1187),Vector3.new(55,46,-1170),Vector3.new(64,46,-1187),Vector3.new(60,46,-1155),Vector3.new(2,46,-1155)}},
+    {
+        name="Torres dos Ventos",world="Cordilheira dos Ventos",rebirth=4,center=Vector3.new(0,70,-1310),spawn=Vector3.new(-66,74,-1310),
+        stars={51,52,53},mode=3,targetModes={3,4,6,1},duration=73,regen=.67,reward=8500,xp=2850,
+        description="Suba com uma rampa de 38m, construa a ponte do abismo e use um impulso para atingir o pico.",
+        targets={Vector3.new(-80,70,-1310),Vector3.new(-17,82,-1310),Vector3.new(39,82,-1314),Vector3.new(61,92,-1310)},
+        recipes={
+            {goal=Vector3.new(-42,70,-1310),minLength=32,label="Rampa longa até a borda"},
+            {goal=Vector3.new(18,82,-1310),minLength=31,label="Ponte sobre o abismo"},
+            {goal=Vector3.new(39,82,-1306),minLength=7,label="Impulso rumo ao pico"},
+            {goal=Vector3.new(66,92,-1310),minLength=4,label="Pinte a chegada"},
+        },
+        route={
+            {pos=Vector3.new(-64,70,-1310),size=Vector3.new(48,2,26)},
+            {pos=Vector3.new(-25,82,-1310),size=Vector3.new(24,2,24),star=51},
+            {pos=Vector3.new(28,82,-1310),size=Vector3.new(24,2,24),star=52},
+            {pos=Vector3.new(61,92,-1310),size=Vector3.new(26,2,24),star=53},
+        },
+    },
+    {
+        name="Dique das Correntes",world="Cordilheira dos Ventos",rebirth=4,center=Vector3.new(0,100,-1430),spawn=Vector3.new(-75,104,-1430),
+        stars={54,55,56},mode=5,targetModes={5,4,3,4,6,1},duration=74,regen=.66,reward=9500,xp=3200,
+        description="Pese o mecanismo com uma escultura, abra o dique, transponha a muralha e atravesse duas fendas.",
+        targets={Vector3.new(-74,100,-1434),Vector3.new(-46,100,-1430),Vector3.new(-25,100,-1430),Vector3.new(10,100,-1430),Vector3.new(51,100,-1434),Vector3.new(72,110,-1430)},
+        recipes={
+            {goal=Vector3.new(-68,100,-1434),minLength=5,weight=true,gatePosition=Vector3.new(-51,105,-1430),gateSize=Vector3.new(2,10,28),label="Peso para abrir o dique"},
+            {goal=Vector3.new(-26,100,-1430),minLength=18,label="Ponte até a muralha"},
+            {goal=Vector3.new(5,100,-1430),minLength=27,label="Rampa para superar a muralha"},
+            {goal=Vector3.new(29,100,-1430),minLength=17,label="Ponte após a muralha"},
+            {goal=Vector3.new(51,100,-1426),minLength=7,label="Impulso para o pico"},
+            {goal=Vector3.new(77,110,-1430),minLength=4,label="Pinte a chegada"},
+        },
+        route={
+            {pos=Vector3.new(-70,100,-1430),size=Vector3.new(52,2,28)},
+            {pos=Vector3.new(-8,100,-1430),size=Vector3.new(40,2,28),star=54,checkpoint=Vector3.new(-17,100,-1430)},
+            {pos=Vector3.new(40,100,-1430),size=Vector3.new(24,2,24),star=55},
+            {pos=Vector3.new(72,110,-1430),size=Vector3.new(24,2,24),star=56},
+        },
+        walls={{pos=Vector3.new(8,104.5,-1430),size=Vector3.new(2,9,28)}},
+    },
+    {
+        name="Catedral Flutuante",world="Coroa Celestial",rebirth=5,center=Vector3.new(0,130,-1550),spawn=Vector3.new(-69,134,-1550),
+        stars={57,58,59,60},mode=6,targetModes={6,3,4,2,6,1},duration=75,regen=.65,reward=11000,xp=3600,
+        description="Alterne entre impulsos, subida no sentido norte, ponte longa e uma estrutura grossa que serve de apoio.",
+        targets={Vector3.new(-54,130,-1554),Vector3.new(-33,140,-1530),Vector3.new(-20,152,-1590),Vector3.new(20,152,-1590),Vector3.new(31,152,-1594),Vector3.new(52,162,-1590)},
+        recipes={
+            {goal=Vector3.new(-54,130,-1546),minLength=7,label="Impulso para o terraço"},
+            {goal=Vector3.new(-33,140,-1572),minLength=38,label="Rampa norte de 42m"},
+            {goal=Vector3.new(10,152,-1590),minLength=27,label="Ponte da nave central"},
+            {goal=Vector3.new(26,152,-1590),minLength=5,minSize=2,label="Crie apoio com pincel M ou G"},
+            {goal=Vector3.new(31,152,-1586),minLength=7,label="Impulso ao campanário"},
+            {goal=Vector3.new(57,162,-1590),minLength=4,label="Pinte o campanário"},
+        },
+        route={
+            {pos=Vector3.new(-68,130,-1550),size=Vector3.new(32,2,24)},
+            {pos=Vector3.new(-33,140,-1550),size=Vector3.new(30,2,50),star=57},
+            {pos=Vector3.new(-33,152,-1590),size=Vector3.new(30,2,26),star=58},
+            {pos=Vector3.new(20,152,-1590),size=Vector3.new(24,2,24),star=59},
+            {pos=Vector3.new(52,162,-1590),size=Vector3.new(24,2,24),star=60},
+        },
+    },
+    {
+        name="Coroa do Céu",world="Coroa Celestial",rebirth=5,center=Vector3.new(0,170,-1700),spawn=Vector3.new(-75,174,-1700),
+        stars={61,62,63,64,65},mode=5,targetModes={5,4,3,4,6,3,1},duration=76,regen=.64,reward=13500,xp=4500,
+        description="Abra o último portão com contrapeso, atravesse abismos e construa a última subida acima de 200m.",
+        targets={Vector3.new(-78,170,-1704),Vector3.new(-56,170,-1700),Vector3.new(-23,170,-1680),Vector3.new(-12,182,-1740),Vector3.new(41,182,-1744),Vector3.new(65,193,-1725),Vector3.new(65,205,-1784)},
+        recipes={
+            {goal=Vector3.new(-72,170,-1704),minLength=5,weight=true,gatePosition=Vector3.new(-61,175,-1700),gateSize=Vector3.new(2,10,28),label="Contrapeso do portão final"},
+            {goal=Vector3.new(-35,170,-1700),minLength=19,label="Ponte ao primeiro terraço"},
+            {goal=Vector3.new(-23,170,-1722),minLength=38,label="Rampa rumo ao segundo nível"},
+            {goal=Vector3.new(17,182,-1740),minLength=26,label="Ponte sobre o vazio profundo"},
+            {goal=Vector3.new(41,182,-1736),minLength=7,label="Impulso ao cristal alto"},
+            {goal=Vector3.new(65,193,-1763),minLength=34,label="Rampa para atingir 205m"},
+            {goal=Vector3.new(71,205,-1784),minLength=5,label="Assine o topo do mundo"},
+        },
+        route={
+            {pos=Vector3.new(-72,170,-1700),size=Vector3.new(36,2,28)},
+            {pos=Vector3.new(-23,170,-1700),size=Vector3.new(28,2,50),star=61},
+            {pos=Vector3.new(-23,182,-1740),size=Vector3.new(28,2,28),star=62},
+            {pos=Vector3.new(29,182,-1740),size=Vector3.new(26,2,24),star=63},
+            {pos=Vector3.new(62,193,-1744),size=Vector3.new(24,2,46),star=64},
+            {pos=Vector3.new(65,205,-1784),size=Vector3.new(26,2,30),star=65},
+        },
+    },
 }
 function C.TargetMode(stage,index) return stage.targetModes and stage.targetModes[index] or stage.mode end
 C.Products = {{id=3750067311, name="1.500 moedas", amount=1500, price=49},{id=3750067316,name="5.000 moedas",amount=5000,price=149}}

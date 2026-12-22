@@ -127,6 +127,8 @@ local function open(name)
         row("Mar de Vidro","Renascimento 1 • fases 9 e 10")
         row("Forja de Âmbar","Renascimento 2 • fases 11 e 12")
         row("Nebulosa de Tinta","Renascimento 3 • fases 13 e 14")
+        row("Cordilheira dos Ventos","Renascimento 4 • fases 15 e 16")
+        row("Coroa Celestial","Renascimento 5 • fases 17 e 18")
     elseif name=="Galeria" then
         row("Guardar último desenho",string.format("%d/%d projetos persistentes. Recrie a forma em outro local.",#profile.gallery,player:GetAttribute("GalleryCapacity") or 12),function() send("saveArt") end,lime,"Guardar")
         for i,r in profile.gallery do local m=C.Modes[r.mode]; row(m.name.." • "..C.Colors[r.color].name,"Recria à sua frente com pigmento. Use em área livre.",function() send("placeArt",i); panel.Visible=false; current=nil end,white,"Recriar desenho "..i); row("Remover projeto "..i,"Libera espaço na coleção.",function() send("deleteArt",i) end,muted,"Excluir projeto") end
@@ -150,7 +152,14 @@ local function open(name)
             local canTravel=C.CanTravel(i,stageNumber,rebirths)
             local status=rebirths<(stage.rebirth or 0) and "Requer R"..stage.rebirth or i<stageNumber and "Concluída" or i==stageNumber and "Disponível" or "Bloqueada"
             row(string.format("%d  •  %s",i,stage.name),string.format("%s • %d/%d marcas • %d/%d estrelas",status,done,#stage.targets,stars,#stage.stars),canTravel and function() send("stageTravel",i); panel.Visible=false; current=nil end or nil,canTravel and lime or muted,i==activeStage and "Voltar ao checkpoint" or "Viajar para fase")
-            if i==stageNumber then row(stage.description,"Ajude com uma marca, recolha suas estrelas e conclua com o grupo. +"..stage.reward.." moedas.") end
+            if i==stageNumber then
+                row(stage.description,"Ajude com uma marca, recolha suas estrelas e conclua com o grupo. +"..stage.reward.." moedas.")
+                if stage.recipes then
+                    for j,recipe in stage.recipes do
+                        row(C.Modes[C.TargetMode(stage,j)].name.." "..j.." • "..recipe.label,string.format("Ligue A a B • traço mínimo %dm%s",recipe.minLength,recipe.minSize and " • pincel M/G" or ""),nil,world:GetAttribute("Stage_"..i.."_"..j) and lime or muted)
+                    end
+                end
+            end
         end
         row("Estruturas temporárias",string.format("Estruturas %ds • tinta %ds • aviso nos últimos 8s.",player:GetAttribute("BuildDuration") or 55,player:GetAttribute("PaintDuration") or 24))
         for i,m in C.Missions do local progress=m.metric=="stars" and countStars() or profile[m.metric] or 0; row(m.name,string.format("Missão bônus %d/%d • +%d moedas",math.min(progress,m.target),m.target,m.reward),nil,i<profile.mission and lime or white) end
