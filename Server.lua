@@ -59,7 +59,7 @@ local function sync(player)
     for k,v in {Coins=p.coins,XP=p.xp,Level=Catalog.Level(p.xp),Stars=stars,StarBalance=starBalance(p),Ink=math.floor(s.ink),InkMax=stats.capacity,InkRegen=math.floor(effectiveRegen(s,stats)*10)/10,BuildDuration=math.floor(creationDuration(p,s,2,tint)+.5),PaintDuration=math.floor(creationDuration(p,s,1,tint)+.5),SelectedColor=tint,Rebirths=p.rebirths,Reservoir=p.equipped.Reservoir,Resin=p.equipped.Resin,Mixer=p.equipped.Mixer,FixerReady=p.fixerReady,DiluentUses=p.diluentUses,Creations=#s.models,GalleryCapacity=Catalog.GalleryCapacity(s.passes),Stage=p.stage,ActiveStage=s.activeStage} do player:SetAttribute(k,v) end
     for _,pass in Catalog.Passes do player:SetAttribute(pass.key,s.passes[pass.key]==true) end
     local ls=player:FindFirstChild("leaderstats"); if ls then ls.Stars.Value=stars; ls.Level.Value=Catalog.Level(p.xp); ls.Rebirths.Value=p.rebirths end
-    event:FireClient(player,"Profile",{palette=p.palette,selectedColor=tint,brushes=p.brushes,brush=p.brush,brushFinish=p.brushFinish,brushFinishes=p.brushFinishes,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag,inventory=p.inventory,loot=p.loot,trials=p.trials,pickupTimes=p.pickupTimes})
+    event:FireClient(player,"Profile",{palette=p.palette,selectedColor=tint,brushes=p.brushes,brush=p.brush,brushFinish=p.brushFinish,brushFinishes=p.brushFinishes,stars=p.stars,mission=p.mission,strokes=p.strokes,builds=p.builds,sold=p.sold,gallery=p.gallery,stageTargets=p.stageTargets,powerCores=p.powerCores,equipped=p.equipped,upgrades=p.upgrades,artistBag=p.artistBag,inventory=p.inventory,loot=p.loot,trials=p.trials,pickupTimes=p.pickupTimes})
 end
 local function earnXP(p,amount)
     local gained=math.max(1,math.floor(amount*(1+p.rebirths*Catalog.Rebirth.xpBonus)+.5))
@@ -99,13 +99,14 @@ local function applyEquipment(player)
     local tint=Catalog.Colors[selectedColor(p,s)]
     local upright=CFrame.Angles(0,0,math.pi/2)
     local finish=Catalog.BrushFinishes[p.brushFinish] or Catalog.BrushFinishes[1]
-    local handle=piece("BrushHandle",Vector3.new(1.02,.2,.2),base,finish.handle,finish.material,hand,upright);handle.Shape=Enum.PartType.Cylinder
-    local ferrule=piece("BrushFerrule",Vector3.new(.32,.38,.38),base+Vector3.new(0,-.63,0),finish.trim,Enum.Material.Metal,hand,upright);ferrule.Shape=Enum.PartType.Cylinder
+    local scale=1+math.max(0,p.brush-4)*.18
+    local handle=piece("BrushHandle",Vector3.new(1.02,.2,.2)*scale,base,finish.handle,finish.material,hand,upright);handle.Shape=Enum.PartType.Cylinder
+    local ferrule=piece("BrushFerrule",Vector3.new(.32,.38,.38)*scale,base+Vector3.new(0,-.63*scale,0),finish.trim,Enum.Material.Metal,hand,upright);ferrule.Shape=Enum.PartType.Cylinder
     for i=1,finish.bands do
-        local band=piece("BrushBand"..i,Vector3.new(.08,.26,.26),base+Vector3.new(0,.42-(i-1)*.22,0),finish.trim,Enum.Material.Metal,hand,upright)
+        local band=piece("BrushBand"..i,Vector3.new(.08,.26,.26)*scale,base+Vector3.new(0,(.42-(i-1)*.22)*scale,0),finish.trim,Enum.Material.Metal,hand,upright)
         band.Shape=Enum.PartType.Cylinder
     end
-    local tip=piece("BrushTip",Vector3.new(.42,.65,.42),base+Vector3.new(0,-.98,0),tint.color,tint.material or Enum.Material.SmoothPlastic,hand);tip.Shape=Enum.PartType.Ball
+    local tip=piece("BrushTip",Vector3.new(.42,.65,.42)*scale,base+Vector3.new(0,-.98*scale,0),tint.color,tint.material or Enum.Material.SmoothPlastic,hand);tip.Shape=Enum.PartType.Ball
     local reservoir=Catalog.Upgrade("Reservoir",p.equipped.Reservoir)
     local resin=Catalog.Upgrade("Resin",p.equipped.Resin)
     local mixer=Catalog.Upgrade("Mixer",p.equipped.Mixer)
@@ -161,6 +162,7 @@ local function checkStage(player)
     if not stage or not Catalog.CanTravel(p.stage,p.stage,p.rebirths) then return end
     for _,id in stage.stars do if not p.stars[tostring(id)] then return end end
     if stage.requireTrial and not p.trials[tostring(p.stage)] then return end
+    if stage.power and not p.powerCores[tostring(p.stage)] then return end
     if next(p.stageTargets)==nil then return end
     for j in stage.targets do
         if not stageTargets[p.stage][j] and not p.stageTargets[tostring(j)] then return end
@@ -497,7 +499,7 @@ action.OnServerEvent:Connect(function(player,kind,arg)
         end
         p.equipped[arg.category]=arg.index
         applyEquipment(player); sync(player); message(player,item.name.." equipado")
-    elseif kind=="brush" and validIndex(arg,#Catalog.Brushes) then local b=Catalog.Brushes[arg]; if not p.brushes[tostring(arg)] then if Catalog.Level(p.xp)<b.level then return end; if not spendStars(p,b.starCost) then message(player,"Estrelas insuficientes. Conclua circuitos para ganhar mais."); return end; p.brushes[tostring(arg)]=true end; p.brush=arg; sync(player)
+    elseif kind=="brush" and validIndex(arg,#Catalog.Brushes) then local b=Catalog.Brushes[arg]; if not p.brushes[tostring(arg)] then if Catalog.Level(p.xp)<b.level or p.rebirths<(b.rebirth or 0) then message(player,"Este pincel exige renascimento "..(b.rebirth or 0)..".");return end; if not spendStars(p,b.starCost) then message(player,"Estrelas insuficientes. Conclua circuitos para ganhar mais."); return end; p.brushes[tostring(arg)]=true end; p.brush=arg; applyEquipment(player); sync(player)
     elseif kind=="brushFinish" and validIndex(arg,#Catalog.BrushFinishes) then
         local finish=Catalog.BrushFinishes[arg]
         local key=tostring(arg)
@@ -552,6 +554,30 @@ action.OnServerEvent:Connect(function(player,kind,arg)
     end
 end)
 Challenges.Start(runtime,Profiles,sync,earnXP,characterRoot,message,event,checkStage)
+for _,core in world.PowerCores:GetChildren() do
+    local anchor=core:FindFirstChild("CoreAnchor")
+    local prompt=anchor and anchor:FindFirstChildOfClass("ProximityPrompt")
+    if not prompt then continue end
+    prompt.Triggered:Connect(function(player)
+        local p,s=Profiles.Data[player],runtime[player]
+        local root=characterRoot(player)
+        local index=core:GetAttribute("Stage")
+        if not p or not s or not root or s.activeStage~=index or (root.Position-anchor.Position).Magnitude>12 then return end
+        local requirement=Catalog.Stages[index].power
+        local key=tostring(index)
+        if p.stage>index or p.powerCores[key] then message(player,"Núcleo já estabilizado.");return end
+        if p.stage~=index or not Catalog.CanTravel(index,p.stage,p.rebirths) then return end
+        local metrics=Catalog.PowerStats(Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths,s.passes),selectedColor(p,s))
+        if not Catalog.MeetsPower(requirement,metrics) then
+            message(player,"Núcleo exige: "..Catalog.PowerText(requirement)..". Melhore no Ateliê.");return
+        end
+        if s.ink<requirement.charge then message(player,"Recarregue "..requirement.charge.." pigmentos para estabilizar.");return end
+        s.ink-=requirement.charge
+        p.powerCores[key]=true
+        sync(player);message(player,"NÚCLEO ESTABILIZADO!");checkStage(player)
+        task.spawn(Profiles.Save,player,false)
+    end)
+end
 for _,portal in world.WorldTravelPortals:GetChildren() do
     local anchor=portal:FindFirstChild("PortalAnchor")
     local prompt=anchor and anchor:FindFirstChildOfClass("ProximityPrompt")

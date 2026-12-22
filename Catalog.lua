@@ -33,6 +33,9 @@ C.Colors = {
     {name="Nebulosa", color=Color3.fromRGB(185,105,228), price=7000, level=5, rebirth=3, rarity="Lendária",material=Enum.Material.Glass,duration=14},
     {name="Zéfiro", color=Color3.fromRGB(146,224,252), price=9000, level=5, rebirth=4, rarity="Lendária",material=Enum.Material.Marble,duration=15},
     {name="Coroa Solar", color=Color3.fromRGB(255,222,141), price=12500, level=6, rebirth=5, rarity="Lendária",material=Enum.Material.Metal,duration=16},
+    {name="Fulgor Lumina",color=Color3.fromRGB(164,255,125),price=22000,level=2,rebirth=6,rarity="Lendária",material=Enum.Material.Neon,duration=20},
+    {name="Miragem Solar",color=Color3.fromRGB(255,173,92),price=39000,level=3,rebirth=7,rarity="Lendária",material=Enum.Material.Glass,duration=28},
+    {name="Cronocromo",color=Color3.fromRGB(230,132,255),price=65000,level=4,rebirth=8,rarity="Lendária",material=Enum.Material.Neon,duration=36},
 }
 function C.ColorDuration(index)
     local tint=C.Colors[index]
@@ -61,7 +64,14 @@ C.Brushes = {
     {name="Pincel Fluido", starCost=15,level=1, capacity=130, regen=8.7},
     {name="Pincel Prisma", starCost=75,level=1, capacity=165, regen=9.5},
     {name="Pincel Celeste", starCost=200,level=1, capacity=210, regen=10.5},
+    {name="Pincel Lumina",starCost=650,level=1,rebirth=6,capacity=310,regen=13.5,duration=20},
+    {name="Pincel Miragem",starCost=1500,level=1,rebirth=7,capacity=450,regen=17,duration=32},
+    {name="Pincel Cronos",starCost=2800,level=1,rebirth=8,capacity=650,regen=22,duration=48},
 }
+function C.BrushDuration(index)
+    local brush=C.Brushes[index] or C.Brushes[1]
+    return brush.duration or (index-1)*4
+end
 C.Upgrades = {
     Reservoir = {
         {name="Frasco básico",starCost=0,level=1,capacity=0,color=Color3.fromRGB(190,205,219)},
@@ -71,6 +81,9 @@ C.Upgrades = {
         {name="Reservatório Estelar",starCost=120,level=1,capacity=60,color=Color3.fromRGB(255,204,99)},
         {name="Tanque de Vidro Vivo",starCost=240,level=1,rebirth=1,capacity=75,color=Color3.fromRGB(114,238,209)},
         {name="Cápsula Infinita",starCost=450,level=1,rebirth=3,capacity=95,color=Color3.fromRGB(225,144,255)},
+        {name="Tanque Bioluminescente",starCost=750,level=1,rebirth=6,capacity=165,color=Color3.fromRGB(164,255,125)},
+        {name="Cisterna Prismática",starCost=1600,level=1,rebirth=7,capacity=280,color=Color3.fromRGB(255,192,98)},
+        {name="Reator de Pigmento Astral",starCost=3000,level=1,rebirth=8,capacity=460,color=Color3.fromRGB(217,139,255)},
     },
     Resin = {
         {name="Ligante comum",starCost=0,level=1,duration=0,color=Color3.fromRGB(190,205,219)},
@@ -80,6 +93,9 @@ C.Upgrades = {
         {name="Resina Dourada",starCost=120,level=1,duration=25,color=Color3.fromRGB(255,190,86)},
         {name="Resina de Âmbar",starCost=240,level=1,rebirth=2,duration=32,color=Color3.fromRGB(255,157,80)},
         {name="Resina de Obsidiana",starCost=450,level=1,rebirth=3,duration=40,color=Color3.fromRGB(174,132,255)},
+        {name="Resina de Esporos",starCost=650,level=1,rebirth=6,duration=60,color=Color3.fromRGB(164,255,125)},
+        {name="Resina de Sílica Solar",starCost=1450,level=1,rebirth=7,duration=90,color=Color3.fromRGB(255,192,98)},
+        {name="Resina de Tempo Estável",starCost=2600,level=1,rebirth=8,duration=135,color=Color3.fromRGB(217,139,255)},
     },
     Mixer = {
         {name="Misturador básico",starCost=0,level=1,regen=0,harvest=0,color=Color3.fromRGB(115,213,225)},
@@ -88,6 +104,9 @@ C.Upgrades = {
         {name="Misturador Solar",starCost=60,level=1,regen=2,harvest=7,color=Color3.fromRGB(255,200,105)},
         {name="Destilador Celeste",starCost=120,level=1,rebirth=1,regen=2.8,harvest=10,color=Color3.fromRGB(123,220,255)},
         {name="Reator Cromático",starCost=240,level=1,rebirth=3,regen=4,harvest=14,color=Color3.fromRGB(245,144,231)},
+        {name="Misturador Fotossintético",starCost=500,level=1,rebirth=6,regen=6.5,harvest=22,color=Color3.fromRGB(164,255,125)},
+        {name="Destilador de Miragem",starCost=1100,level=1,rebirth=7,regen=10,harvest=35,color=Color3.fromRGB(255,192,98)},
+        {name="Câmara Cronométrica",starCost=1900,level=1,rebirth=8,regen=16,harvest=55,color=Color3.fromRGB(217,139,255)},
     },
 }
 C.Rebirth = {capacity=10,regen=.25,duration=2,xpBonus=.10,maximum=10}
@@ -120,7 +139,7 @@ function C.Stats(xp,brushIndex,equipped,rebirths,passes)
     return {
         capacity=brush.capacity+reservoir.capacity+rebirth*C.Rebirth.capacity+20*cartridge,
         regen=brush.regen+mixer.regen+rebirth*C.Rebirth.regen,
-        durationBonus=(brushIndex-1)*4+resin.duration+rebirth*C.Rebirth.duration+8*cartridge,
+        durationBonus=C.BrushDuration(brushIndex)+resin.duration+rebirth*C.Rebirth.duration+8*cartridge,
     }
 end
 function C.Duration(xp,brushIndex,stageIndex,mode,equipped,rebirths,passes,colorIndex)
@@ -136,7 +155,7 @@ function C.FreeSpan(mode)
     return mode==2 or mode==3 or mode==4
 end
 function C.StrokeWidth(mode,size)
-    return (mode==3 or mode==4) and math.max(3.5,C.Sizes[size]) or C.Sizes[size]
+    return (mode==3 or mode==4) and (3.5+(size-1)*1.1) or C.Sizes[size]
 end
 function C.BridgePath(points,landingY)
     if #points<2 then return points end
@@ -404,6 +423,36 @@ expansionStage("Engrenagens Suspensas","Relógio Astral",8,Vector3.new(0,130,-35
 expansionStage("Coração do Tempo","Relógio Astral",8,Vector3.new(0,150,-3900),
     {Vector3.new(-78,0,-12),Vector3.new(-25,10,20),Vector3.new(28,18,-18),Vector3.new(78,28,16)},
     "Abra o portão temporal, conecte as ilhas e complete o circuito final sob pressão.",86,true,{[1]=3,[3]=2,[4]=4},true)
+-- Cores e equipamentos diferentes podem satisfazer a mesma prova.
+local powerRequirements={
+    {capacity=300,regen=13.5,paint=75,charge=240},
+    {capacity=450,regen=18,paint=105,charge=360},
+    {capacity=510,regen=19.5,paint=118,charge=405},
+    {capacity=660,regen=24,paint=145,charge=530},
+    {capacity=750,regen=27,paint=160,charge=610},
+    {capacity=980,regen=34,paint=195,charge=800},
+}
+for i,power in powerRequirements do
+    local stage=C.Stages[18+i];stage.power=power
+    -- A long, thick bridge uses substantially more pigment in the advanced worlds.
+    if i>=2 then
+        for j,recipe in stage.recipes do
+            if stage.targetModes[j]==4 then
+                recipe.minSize=i>=4 and 3 or 2
+                recipe.label=recipe.label..(recipe.minSize==3 and " • pincel G" or " • pincel M/G")
+            end
+        end
+    end
+end
+function C.PowerStats(stats,colorIndex)
+    return {capacity=stats.capacity,regen=stats.regen,paint=24+stats.durationBonus+C.ColorDuration(colorIndex)}
+end
+function C.MeetsPower(requirement,metrics)
+    return metrics.capacity>=requirement.capacity and metrics.regen+1e-6>=requirement.regen and metrics.paint>=requirement.paint
+end
+function C.PowerText(metrics)
+    return string.format("%d pigmentos • %.1f/s de recarga base • %ds de tinta",metrics.capacity,metrics.regen,metrics.paint)
+end
 C.StarCount=89
 C.Worlds={}
 for i,stage in C.Stages do

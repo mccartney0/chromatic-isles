@@ -23,7 +23,7 @@ for _,viewport in ui:GetDescendants() do
     end
 end
 local stats=ui.Stats; local tools=ui.Tools; local panel=ui.Panel; local content=panel.Content
-local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},selectedColor=1,brushFinish=1,brushFinishes={["1"]=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},inventory={},loot={},trials={},pickupTimes={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}}}
+local profile={palette={['1']=true,['2']=true,['3']=true,['4']=true},selectedColor=1,brushFinish=1,brushFinishes={["1"]=true},brushes={['1']=true},brush=1,stars={},mission=1,strokes=0,builds=0,sold=0,gallery={},stageTargets={},powerCores={},inventory={},loot={},trials={},pickupTimes={},equipped={Reservoir=1,Resin=1,Mixer=1},upgrades={Reservoir={["1"]=true},Resin={["1"]=true},Mixer={["1"]=true}}}
 local mode,color,size=1,1,1
 local drawEnabled=true
 local erase=false
@@ -89,7 +89,7 @@ local function refresh()
             if world:GetAttribute("Stage_"..activeStage.."_"..i) or (activeStage==stageNumber and profile.stageTargets[tostring(i)]) then marks+=1 end
         end
         for _,id in active.stars do if profile.stars[tostring(id)] then stars+=1 end end
-        ui.StageCard.Objective.Text=string.format("%d/%d marcas  •  %d/%d estrelas%s",marks,#active.targets,stars,#active.stars,active.requireTrial and (profile.trials[tostring(activeStage)] and " • corrida ✓" or " • corrida pendente") or "")
+        ui.StageCard.Objective.Text=string.format("%d/%d marcas  •  %d/%d estrelas%s",marks,#active.targets,stars,#active.stars,(active.requireTrial and (profile.trials[tostring(activeStage)] and " • corrida ✓" or " • corrida pendente") or "")..(active.power and ((stageNumber>activeStage or profile.powerCores[tostring(activeStage)]) and " • núcleo ✓" or " • núcleo") or ""))
     end
     local stage=C.Stages[stageNumber]
     if stage then
@@ -243,7 +243,12 @@ local function open(name)
         row("Evolução do artista",string.format("%d pigmentos • %.1f/s • estruturas %ds",player:GetAttribute("InkMax") or 100,player:GetAttribute("InkRegen") or 8,player:GetAttribute("BuildDuration") or 55))
         if player:GetAttribute("PassBag") then row("Mochila Artista","Visual cosmético permanente",function() send("toggleBag") end,lime,profile.artistBag and "Retirar mochila" or "Equipar mochila") end
         row("Melhore com estrelas","Conclua fases e repita circuitos para comprar pincéis, capacidade, regeneração e duração.",function() open("Melhorias") end,lime,"Melhorias")
-        for i,b in C.Brushes do row(b.name,string.format("%d pigmentos • %.1f/s • +%ds duração • %d estrelas",b.capacity,b.regen,(i-1)*4,b.starCost),function() send("brush",i) end,lime,profile.brush==i and "Equipado" or profile.brushes[tostring(i)] and "Equipar" or "Comprar") end
+        for i,b in C.Brushes do
+            local owned=profile.brushes[tostring(i)]
+            local unlocked=(player:GetAttribute("Rebirths") or 0)>=(b.rebirth or 0)
+            local detail=string.format("%d pigmentos • %.1f/s • +%ds duração • %d estrelas%s",b.capacity,b.regen,C.BrushDuration(i),b.starCost,b.rebirth and (" • R"..b.rebirth) or "")
+            row(b.name,detail,(owned or unlocked) and function() send("brush",i) end or nil,unlocked and lime or muted,profile.brush==i and "Equipado" or owned and "Equipar" or "Comprar")
+        end
         row("Coleção de tintas", "Compre, equipe e revenda pigmentos. Cores especiais aumentam a duração.",function() open("Tintas") end,C.Colors[color].color,"Abrir paleta")
         row("Acabamentos do pincel","Personalize o cabo e os detalhes metálicos com moedas.",function() open("Acabamentos") end,lime,"Ver coleção")
     elseif name=="Acabamentos" then
@@ -281,6 +286,12 @@ local function open(name)
     elseif name=="Melhorias" then
         row("Equipamentos permanentes","Combine reservatório, resina e misturador com o seu pincel.",nil,lime)
         row("Estrelas para melhorias",string.format("%d disponíveis • %d/%d descobertas. Repita circuitos para ganhar mais.",player:GetAttribute("StarBalance") or 0,countStars(),C.StarCount),nil,lime)
+        local currentStage=C.Stages[player:GetAttribute("Stage") or 1]
+        if currentStage and currentStage.power then
+            local metrics=C.PowerStats(C.Stats(player:GetAttribute("XP") or 0,profile.brush,profile.equipped,player:GetAttribute("Rebirths") or 0,ownedPasses()),color)
+            row("Seu poder",C.PowerText(metrics),nil,C.MeetsPower(currentStage.power,metrics) and lime or muted)
+            row("Próxima prova",C.PowerText(currentStage.power).." • carga "..currentStage.power.charge.." pigmentos",nil,lime)
+        end
         row("Comprar estrelas","Pacotes de 25, 100 e 300 estrelas.",function() open("Loja") end,lime,"Ver pacotes")
         for _,category in {"Reservoir","Mixer","Resin"} do
             local heading=category=="Reservoir" and "Reservatórios • capacidade" or category=="Resin" and "Resinas • duração" or "Misturadores • recarga e destilação"
@@ -291,9 +302,10 @@ local function open(name)
                 local detail=category=="Reservoir" and "+"..item.capacity.." pigmentos" or category=="Resin" and "+"..item.duration.."s de duração" or "+"..item.regen.." pigmentos/s • +"..item.harvest.." destilação"
                 local price=item.starCost.." estrelas"
                 local requirement=(item.rebirth or 0)>0 and (" • R"..item.rebirth) or ""
-                row(item.name,detail..requirement.." • "..price,function()
+                local unlocked=(player:GetAttribute("Rebirths") or 0)>=(item.rebirth or 0)
+                row(item.name,detail..requirement.." • "..price,(owned or unlocked) and function()
                     send("upgrade",{category=category,index=i})
-                end,item.color,equipped and "Equipado" or owned and "Equipar" or "Comprar")
+                end or nil,unlocked and item.color or muted,equipped and "Equipado" or owned and "Equipar" or "Comprar")
             end
         end
     elseif name=="Renasc." then
@@ -367,9 +379,16 @@ local function open(name)
                 local best=profile.trials[tostring(i)]
                 row(stage.requireTrial and "Circuito obrigatório" or "Circuito cronometrado",string.format("Limite %ds • +%d estrelas por vitória • recorde %s",C.TrialDuration(i),C.TrialStars(i),best and best.."s" or "—"),nil,lime)
                 row(stage.description,"Ajude com uma marca, recolha suas estrelas e conclua com o grupo. +"..stage.reward.." moedas e +"..C.StageStars(i).." estrelas.")
+                if stage.power then
+                    local metrics=C.PowerStats(C.Stats(player:GetAttribute("XP") or 0,profile.brush,profile.equipped,rebirths,ownedPasses()),color)
+                    local done=stageNumber>i or profile.powerCores[tostring(i)]
+                    local title=done and "Núcleo estabilizado" or C.MeetsPower(stage.power,metrics) and "Núcleo: poder suficiente" or "Núcleo: melhore seu equipamento"
+                    row(title,C.PowerText(stage.power).." • Consome "..stage.power.charge.." pigmentos na última ilha.",function() open("Melhorias") end,done and lime or muted,"Ver melhorias")
+                    row("Seu poder",C.PowerText(metrics),nil,C.MeetsPower(stage.power,metrics) and lime or muted)
+                end
                 if stage.recipes then
                     for j,recipe in stage.recipes do
-                        row(C.Modes[C.TargetMode(stage,j)].name.." "..j.." • "..recipe.label,string.format("Ligue A a B • traço mínimo %dm%s",recipe.minLength,(recipe.minSize and " • pincel M/G" or "")..(recipe.color and (" • tinta "..C.Colors[recipe.color].name) or "")),nil,world:GetAttribute("Stage_"..i.."_"..j) and lime or muted)
+                        row(C.Modes[C.TargetMode(stage,j)].name.." "..j.." • "..recipe.label,string.format("Ligue A a B • traço mínimo %dm%s",recipe.minLength,(recipe.minSize and (recipe.minSize==3 and " • pincel G" or " • pincel M/G") or "")..(recipe.color and (" • tinta "..C.Colors[recipe.color].name) or "")),nil,world:GetAttribute("Stage_"..i.."_"..j) and lime or muted)
                     end
                 end
             end

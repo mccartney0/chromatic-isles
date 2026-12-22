@@ -100,7 +100,7 @@ for i=19,#C.Stages do
         local target=stage.targets[j]
         local tint=recipe.color and C.Colors[recipe.color].color or Color3.fromRGB(255,190,81)
         local a=disc(world.StageMarkers,key,target+Vector3.new(0,.13,0),tint,3.3)
-        sign(a,"A • "..(recipe.color and C.Colors[recipe.color].name or C.Modes[stage.targetModes[j]].name),tint:Lerp(Color3.new(1,1,1),.4))
+        sign(a,"A • "..(recipe.color and C.Colors[recipe.color].name or C.Modes[stage.targetModes[j]].name)..(recipe.minSize and (recipe.minSize==3 and " G" or " M/G") or ""),tint:Lerp(Color3.new(1,1,1),.4))
         local b=disc(goals,key.."_B",recipe.goal+Vector3.new(0,.15,0),recipe.color and tint or Color3.fromRGB(98,204,255),2.8)
         sign(b,"B • DESTINO",Color3.fromRGB(185,244,255))
         if recipe.weight then

@@ -83,6 +83,31 @@ Revisão 37: os 26 assets carregaram com sucesso no cliente durante testes em di
 
 O menu Ateliê e a Loja oferecem uma coleção de oito acabamentos, com prévia 3D e personalização do cabo, anéis e ferrule no avatar. O acabamento clássico é gratuito. Os sete adquiridos com moedas custam 750, 1.800, 4.200, 8.500, 15.000, 24.000 e 42.000 moedas, com desbloqueios por fase. A cor da tinta e as estatísticas do equipamento são independentes do acabamento. As compras ficam no perfil.
 
+## Provas de poder dos mundos avançados
+
+As fases 19 a 24 têm núcleos individuais na última ilha. O jogador pode explorar e repetir o circuito da fase desbloqueada para acumular estrelas. Para concluir a fase, precisa cumprir objetivos, estrelas, circuitos obrigatórios quando houver e estabilizar o núcleo. A interação valida a capacidade, regeneração base e duração de tinta fornecidas pelo equipamento e pelas tintas equipadas. O núcleo consome pigmento disponível e permanece estabilizado no perfil. Os amigos podem compartilhar construções, mas cada jogador deve estabilizar o próprio núcleo. As fases já concluídas antes da revisão permanecem concluídas.
+
+| Fase | Capacidade mínima | Regeneração base/s | Duração da tinta | Carga do núcleo |
+|---|---:|---:|---:|---:|
+| 19 | 300 | 13,5 | 75s | 240 |
+| 20 | 450 | 18 | 105s | 360 |
+| 21 | 510 | 19,5 | 118s | 405 |
+| 22 | 660 | 24 | 145s | 530 |
+| 23 | 750 | 27 | 160s | 610 |
+| 24 | 980 | 34 | 195s | 800 |
+
+As pontes das fases 20–21 exigem pincel M/G e as fases 22–24 exigem G. As larguras dos tamanhos P/M/G são 3,5, 4,6 e 5,7 studs. O gerador `BuildPowerCores.lua` cria os seis núcleos. No Ateliê e em Melhorias, a interface mostra o poder atual e os requisitos da próxima prova.
+
+As novas três famílias de equipamentos são desbloqueadas nos renascimentos 6–8. A tabela mostra o preço em estrelas e o atributo próprio de cada item.
+
+| Categoria | Lumina (R6) | Miragem (R7) | Cronos (R8) |
+|---|---|---|---|
+| Pincel | 650 ★ · 310 pigmentos, 13,5/s, +20s | 1.500 ★ · 450, 17/s, +32s | 2.800 ★ · 650, 22/s, +48s |
+| Reservatório | 750 ★ · +165 | 1.600 ★ · +280 | 3.000 ★ · +460 |
+| Misturador | 500 ★ · +6,5/s | 1.100 ★ · +10/s | 1.900 ★ · +16/s |
+| Resina | 650 ★ · +60s | 1.450 ★ · +90s | 2.600 ★ · +135s |
+
+Três tintas avançadas complementam a progressão: Fulgor Lumina (22.000 moedas, +20s), Miragem Solar (39.000, +28s) e Cronocromo (65.000, +36s), com requisitos de nível e renascimento. Nenhum passe de Robux é necessário para atingir os seis requisitos.
 ## Equipamentos e exploração
 
 - Reservatórios aumentam a capacidade e aparecem como um equipamento no avatar.
@@ -104,10 +129,12 @@ O menu Ateliê e a Loja oferecem uma coleção de oito acabamentos, com prévia 
 | `Client.lua` | Interface, desenho e interações locais. |
 | `Profiles.lua` | Persistência, bloqueio de sessão e recibos. |
 | `Catalog.lua` | Ferramentas, preços e progressão. |
-| `BuildWorld.lua`, `BuildUI.lua`, `BuildStages.lua`, `BuildRebirthWorlds.lua`, `BuildAltitudeCourses.lua`, `BuildExpansionWorlds.lua`, `BuildChallenges.lua` | Geradores usados na construção inicial. |
+| `BuildWorld.lua`, `BuildUI.lua`, `BuildStages.lua`, `BuildRebirthWorlds.lua`, `BuildAltitudeCourses.lua`, `BuildExpansionWorlds.lua`, `BuildPowerCores.lua`, `BuildChallenges.lua` | Geradores usados na construção inicial. |
 | `*.glb`, `BlenderAssets.json` | Modelos originais e referência dos meshes importados no Roblox. |
 
 ## Validação das revisões
+
+- Revisão 49 salva. Testes individuais confirmaram que uma combinação de itens adquiríveis com estrelas e moedas alcança cada um dos seis requisitos sem passes, bloqueio por poder insuficiente, compra repetida sem débito, bloqueio de pincel por renascimento, carga consumida pelo núcleo e progressão 19→20 e 24→25. A fase 24 rejeitou ponte média e aceitou ponte grande. O pincel Cronos equipado aumentou a dimensão física no avatar. O menu mostra os requisitos e os novos equipamentos.
 
 - Revisão 47 publicada privadamente. Validação de seis destinos e de todos os pontos A/B e inclinações das novas pontes por raycast. Teste individual passou pelo portal, confirmou bloqueio por renascimento, selos com cor errada e correta, construiu e atravessou fisicamente uma ponte no Bosque Lumina, reduziu a regeneração de 7,8 para 3,9/s com esporos, abriu o portão do Deserto com uma escultura e confirmou que a fase 23 só avança após o circuito. O circuito da fase 23 concedeu 38 estrelas e a fase 51, totalizando 89. Foram preservadas as 18 fases originais.
 
