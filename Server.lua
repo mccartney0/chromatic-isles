@@ -393,6 +393,7 @@ end)
 game:BindToClose(function() for _,pl in Players:GetPlayers() do task.spawn(Profiles.Release,pl) end; local untilTime=os.clock()+25; while next(Profiles.Data) and os.clock()<untilTime do task.wait(.1) end end)
 task.spawn(function() while task.wait(60) do for pl in runtime do task.spawn(function() if not Profiles.Save(pl,false) and pl.Parent==Players then message(pl,"Salvamento temporariamente indisponível.") end end) end end end)
 task.spawn(function() while task.wait(.25) do
+    local stars
     for player,s in runtime do
         local p=Profiles.Data[player]; if not p then continue end
         local stats=Catalog.Stats(p.xp,p.brush,p.equipped,p.rebirths,s.passes); s.ink=math.min(stats.capacity,s.ink+effectiveRegen(s,stats)*.25); player:SetAttribute("Ink",math.floor(s.ink))
@@ -442,9 +443,16 @@ task.spawn(function() while task.wait(.25) do
         if root.Position.Y<fallY then root.CFrame=CFrame.new(checkpoint); root.AssemblyLinearVelocity=Vector3.zero end
         local below=workspace:Raycast(root.Position,Vector3.new(0,-4.8,0),bounceRay)
         if below and below.Instance.Parent:IsA("Model") and below.Instance.Parent:GetAttribute("Mode")==6 then bounce(player.Character,below.Instance) end
-        for _,star in world.Stars:GetChildren() do local key=tostring(star:GetAttribute("StarId") or tonumber(star.Name:match("%d+$"))); if not p.stars[key] and (root.Position-star.Position).Magnitude<5.2 and (not star:GetAttribute("RequiredRebirth") or p.rebirths>=star:GetAttribute("RequiredRebirth")) and (not star:GetAttribute("RequiredStage") or p.stage>=star:GetAttribute("RequiredStage")) then
+        stars=stars or world.Stars:GetChildren()
+        for _,star in stars do
+            if (root.Position-star.Position).Magnitude>=5.2 then continue end
+            local key=tostring(star:GetAttribute("StarId") or tonumber(star.Name:match("%d+$")))
+            if p.stars[key] then continue end
+            local requiredRebirth=star:GetAttribute("RequiredRebirth")
+            local requiredStage=star:GetAttribute("RequiredStage")
+            if (requiredRebirth and p.rebirths<requiredRebirth) or (requiredStage and p.stage<requiredStage) then continue end
             p.stars[key]=true; p.coins+=45; earnXP(p,25); missions(player); sync(player); message(player,"Estrela encontrada! +45 moedas"); event:FireClient(player,"Star",star); checkStage(player)
-        end end
+        end
     end
 end end)
 action.OnServerEvent:Connect(function(player,kind,arg)
